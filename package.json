@@ -9,7 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@line/liff": "^2.29.0",
+    "@line/liff": "^2.32.1",
     "@stripe/react-stripe-js": "^6.11.0",
     "@stripe/stripe-js": "^9.17.0",
     "firebase": "^12.15.0",
