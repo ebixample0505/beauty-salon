@@ -141,7 +141,7 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
 
   const markColor = (mark: Availability) => {
     switch (mark) {
-      case '◎': return 'text-blue-600';
+      case '◎': return 'text-accent';
       case '○': return 'text-green-600';
       case '×': return 'text-gray-300';
       case '―': return 'text-gray-300';
@@ -153,7 +153,7 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
     <div>
       {/* 凡例 */}
       <div className="flex gap-4 text-xs mb-3 flex-wrap">
-        {!staffId && <span><span className="text-blue-600 font-bold">◎</span> 空きが十分</span>}
+        {!staffId && <span><span className="text-accent font-bold">◎</span> 空きが十分</span>}
         <span><span className="text-green-600 font-bold">○</span> 予約できます</span>
         <span><span className="text-gray-300 font-bold">×</span> 予約不可</span>
         <span><span className="text-gray-300 font-bold">―</span> 営業時間外</span>
@@ -161,11 +161,11 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
       </div>
 
       <div className="flex justify-between items-center mb-2">
-        <button onClick={goPrevWeek} className="text-sm text-blue-600 font-bold px-2 py-1 cursor-pointer">‹ 前の一週間</button>
+        <button onClick={goPrevWeek} className="text-sm text-accent font-bold px-2 py-1 cursor-pointer">‹ 前の一週間</button>
         <span className="text-sm font-bold text-gray-700">
           {weekDates[0].getFullYear()}年{weekDates[0].getMonth() + 1}月
         </span>
-        <button onClick={goNextWeek} className="text-sm text-blue-600 font-bold px-2 py-1 cursor-pointer">次の一週間 ›</button>
+        <button onClick={goNextWeek} className="text-sm text-accent font-bold px-2 py-1 cursor-pointer">次の一週間 ›</button>
       </div>
 
       {loading ? (
@@ -184,8 +184,8 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
                     <th
                       key={i}
                       className={`p-2 text-xs border-b border-l ${
-                        jsDow === 0 ? 'text-red-500' : jsDow === 6 ? 'text-blue-500' : 'text-gray-700'
-                      } ${isToday ? 'bg-blue-50' : ''}`}
+                        jsDow === 0 ? 'text-red-500' : jsDow === 6 ? 'text-accent' : 'text-gray-700'
+                      } ${isToday ? 'bg-main-light' : ''}`}
                     >
                       <div className="font-bold">{d.getDate()}</div>
                       <div>({DAY_LABELS_JS[jsDow]})</div>
@@ -207,8 +207,8 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
                         key={i}
                         onClick={() => handleSelectSlot(dateStr, slot, mark)}
                         className={`p-2 border-b border-l text-lg font-bold ${
-                          isSelectable(mark) ? 'cursor-pointer hover:bg-blue-50' : ''
-                        } ${isSelected ? 'bg-blue-600 text-white' : markColor(mark)}`}
+                          isSelectable(mark) ? 'cursor-pointer hover:bg-main-light' : ''
+                        } ${isSelected ? 'bg-accent text-white' : markColor(mark)}`}
                       >
                         {mark}
                       </td>
@@ -222,7 +222,7 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
       )}
 
       {selectedDate && selectedTime && (
-        <div className="bg-blue-50 rounded-xl p-3 mb-6 text-center font-bold text-blue-700">
+        <div className="bg-main-light rounded-xl p-3 mb-6 text-center font-bold text-accent">
           {selectedDate}（{DAY_LABELS_JS[new Date(selectedDate + 'T00:00:00').getDay()]}） {selectedTime}〜 を選択中
         </div>
       )}

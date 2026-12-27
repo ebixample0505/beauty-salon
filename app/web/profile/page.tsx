@@ -66,10 +66,10 @@ function ProfileContent() {
 
   return (
     <div>
-      <div className="bg-blue-600 text-white p-6">
+      <div className="bg-accent text-white p-6">
         <button onClick={() => router.back()} className="text-sm mb-2 cursor-pointer">← 戻る</button>
         <h1 className="text-xl font-bold">{title}</h1>
-        <p className="text-sm mt-1 text-blue-100">{subtitle}</p>
+        <p className="text-sm mt-1 text-gold-light">{subtitle}</p>
       </div>
 
       <BookingSteps current={4} />
@@ -123,7 +123,7 @@ function ProfileContent() {
         <button
           onClick={handleNext}
           disabled={submitting}
-          className="w-full bg-blue-600 text-white rounded-xl p-4 font-bold text-lg disabled:opacity-50 cursor-pointer"
+          className="w-full bg-accent text-white rounded-xl p-4 font-bold text-lg disabled:opacity-50 cursor-pointer"
         >
           {submitting ? '処理中...' : editCustomer ? '修正を保存して確認へ' : '次へ（予約確認）'}
         </button>

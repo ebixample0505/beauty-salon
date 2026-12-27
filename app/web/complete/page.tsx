@@ -112,7 +112,7 @@ function CompleteContent() {
           <p className="text-sm font-bold text-gray-600 text-center mb-1">予定をカレンダーに追加できます</p>
           <button
             onClick={handleAddToGoogleCalendar}
-            className="w-full border-2 border-blue-600 text-blue-600 rounded-xl p-3 font-bold text-sm bg-white cursor-pointer"
+            className="w-full border-2 border-accent text-accent rounded-xl p-3 font-bold text-sm bg-white cursor-pointer"
           >
             📅 Googleカレンダーに追加
           </button>

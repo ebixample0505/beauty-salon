@@ -39,9 +39,9 @@ export default async function WebHomePage() {
 
   return (
     <div>
-      <div className="bg-blue-600 text-white p-6">
+      <div className="bg-accent text-white p-6">
         <h1 className="text-xl font-bold">test美容室 WEB予約</h1>
-        <p className="text-sm mt-1 text-blue-100">24時間いつでもご予約いただけます</p>
+        <p className="text-sm mt-1 text-gold-light">24時間いつでもご予約いただけます</p>
       </div>
 
       <div className="p-4">
@@ -65,7 +65,7 @@ export default async function WebHomePage() {
                   <p className="text-sm text-gray-500 mt-1">{menu.time}</p>
                 </div>
                 <div className="text-right shrink-0 ml-3">
-                  <p className="text-blue-600 font-bold">{menu.price}</p>
+                  <p className="text-accent font-bold">{menu.price}</p>
                   <p className="text-gray-400 text-xs">›</p>
                 </div>
               </a>

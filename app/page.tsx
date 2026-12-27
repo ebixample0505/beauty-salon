@@ -1,10 +1,9 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import liff from '@line/liff';
-import { ComposableMap, Geographies, Geography } from 'react-simple-maps';
 
 type Salon = {
   id: string;
@@ -22,181 +21,101 @@ type Salon = {
   order: number;
 };
 
-type RegionInfo = {
-  name: string;
-  prefs: string[];
-  areas: string[];
-  lat: number;
-  lng: number;
-};
-
-const REGIONS: RegionInfo[] = [
-  {
-    name: '北海道',
-    prefs: ['北海道'],
-    areas: ['北海道', '札幌'],
-    lat: 43.5, lng: 142.5,
-  },
-  {
-    name: '東北',
-    prefs: ['青森', '岩手', '宮城', '秋田', '山形', '福島'],
-    areas: ['東北', '仙台', '青森', '秋田', '盛岡', '山形', '福島', '宮城', '岩手'],
-    lat: 39.2, lng: 140.8,
-  },
-  {
-    name: '関東',
-    prefs: ['東京', '神奈川', '埼玉', '千葉', '茨城', '栃木', '群馬'],
-    areas: ['関東', '東京', '渋谷', '新宿', '銀座', '表参道', '池袋', '原宿', '恵比寿', '六本木', '横浜', '埼玉', '千葉', '茨城', '栃木', '群馬', '神奈川'],
-    lat: 36.0, lng: 139.8,
-  },
-  {
-    name: '北信越',
-    prefs: ['新潟', '富山', '石川', '福井', '山梨', '長野'],
-    areas: ['北信越', '長野', '新潟', '富山', '石川', '金沢', '福井', '山梨'],
-    lat: 37.2, lng: 137.5,
-  },
-  {
-    name: '東海',
-    prefs: ['愛知', '静岡', '岐阜', '三重'],
-    areas: ['東海', '名古屋', '静岡', '愛知', '岐阜', '三重'],
-    lat: 35.0, lng: 137.2,
-  },
-  {
-    name: '関西',
-    prefs: ['大阪', '兵庫', '京都', '滋賀', '奈良', '和歌山'],
-    areas: ['関西', '大阪', '京都', '神戸', '梅田', '奈良', '滋賀', '和歌山', '兵庫'],
-    lat: 34.7, lng: 135.5,
-  },
-  {
-    name: '中国',
-    prefs: ['広島', '岡山', '鳥取', '島根', '山口'],
-    areas: ['中国', '広島', '岡山', '鳥取', '島根', '山口'],
-    lat: 34.7, lng: 133.0,
-  },
-  {
-    name: '四国',
-    prefs: ['徳島', '香川', '愛媛', '高知'],
-    areas: ['四国', '松山', '高松', '徳島', '高知', '愛媛', '香川'],
-    lat: 33.6, lng: 133.5,
-  },
-  {
-    name: '九州・沖縄',
-    prefs: ['福岡', '佐賀', '長崎', '熊本', '大分', '宮崎', '鹿児島', '沖縄'],
-    areas: ['九州', '沖縄', '福岡', '博多', '熊本', '鹿児島', '長崎', '大分', '宮崎', '佐賀'],
-    lat: 33.0, lng: 130.5,
-  },
+const AREA_GROUPS = [
+  { name: '北海道・東北', prefs: ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県'] },
+  { name: '関東', prefs: ['茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県'] },
+  { name: '信越・北陸', prefs: ['新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県'] },
+  { name: '東海', prefs: ['岐阜県', '静岡県', '愛知県', '三重県'] },
+  { name: '関西', prefs: ['滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県'] },
+  { name: '中国・四国', prefs: ['鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県'] },
+  { name: '九州・沖縄', prefs: ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'] },
 ];
 
-const GEO_URL = 'https://raw.githubusercontent.com/dataofjapan/land/master/japan.topojson';
+// 管理画面の AREA_OPTIONS はすべて都内なので、住所に都道府県がない場合の判定に使う
+const TOKYO_AREAS = ['渋谷', '新宿', '銀座', '表参道', '池袋', '原宿', '恵比寿', '六本木', '上野'];
 
-// 地図画像上の各地域ボタンの絶対座標（top/left は親コンテナに対する %）
-const REGION_POSITIONS: Record<string, { top: string; left: string }> = {
-  '北海道':    { top: '10%', left: '74%' },
-  '東北':      { top: '32%', left: '67%' },
-  '関東':      { top: '49%', left: '64%' },
-  '北信越':    { top: '43%', left: '47%' },
-  '東海':      { top: '55%', left: '51%' },
-  '関西':      { top: '58%', left: '36%' },
-  '中国':      { top: '56%', left: '22%' },
-  '四国':      { top: '65%', left: '29%' },
-  '九州・沖縄': { top: '64%', left: '11%' },
-};
+const prefOf = (s: Salon) =>
+  AREA_GROUPS.flatMap(g => g.prefs).find(p => (s.address || '').includes(p)) ??
+  (TOKYO_AREAS.includes(s.area) ? '東京都' : null);
 
-const PREF_TO_REGION: Record<string, string> = {
-  '北海道': '北海道',
-  '青森県': '東北', '岩手県': '東北', '宮城県': '東北', '秋田県': '東北', '山形県': '東北', '福島県': '東北',
-  '茨城県': '関東', '栃木県': '関東', '群馬県': '関東', '埼玉県': '関東', '千葉県': '関東', '東京都': '関東', '神奈川県': '関東',
-  '新潟県': '北信越', '富山県': '北信越', '石川県': '北信越', '福井県': '北信越', '山梨県': '北信越', '長野県': '北信越',
-  '岐阜県': '東海', '静岡県': '東海', '愛知県': '東海', '三重県': '東海',
-  '滋賀県': '関西', '京都府': '関西', '大阪府': '関西', '兵庫県': '関西', '奈良県': '関西', '和歌山県': '関西',
-  '鳥取県': '中国', '島根県': '中国', '岡山県': '中国', '広島県': '中国', '山口県': '中国',
-  '徳島県': '四国', '香川県': '四国', '愛媛県': '四国', '高知県': '四国',
-  '福岡県': '九州・沖縄', '佐賀県': '九州・沖縄', '長崎県': '九州・沖縄', '熊本県': '九州・沖縄',
-  '大分県': '九州・沖縄', '宮崎県': '九州・沖縄', '鹿児島県': '九州・沖縄', '沖縄県': '九州・沖縄',
-};
+type Condition = { icon: string; label: string; match: (s: Salon) => boolean };
 
-function JapanMap({
-  selected, active, onRegionClick,
-}: {
-  selected: string | null;
-  active: Set<string>;
-  onRegionClick: (name: string) => void;
+const hasGenre = (genre: string) => (s: Salon) => (s.genres || []).includes(genre);
+
+const CONDITIONS: Condition[] = [
+  { icon: '★', label: '評価4.5以上', match: s => s.rating >= 4.5 },
+  { icon: '声', label: '口コミ10件以上', match: s => s.reviewCount >= 10 },
+  { icon: '切', label: 'カットも一緒に', match: hasGenre('カット') },
+  { icon: '色', label: 'カラーも一緒に', match: hasGenre('カラー') },
+  { icon: '潤', label: 'トリートメント', match: hasGenre('トリートメント') },
+  { icon: '癒', label: 'ヘッドスパ', match: hasGenre('ヘッドスパ') },
+];
+
+const PRICE_ITEMS = [
+  { keyword: '縮毛矯正', title: '縮毛矯正', note: 'くせを伸ばしてまとまりやすくする基本メニュー' },
+  { keyword: 'カット', title: 'カットを含むメニュー', note: 'カット単品やカット込みのセット' },
+  { keyword: 'トリートメント', title: 'トリートメントを含むメニュー', note: '施術後の手触りを整えるケア' },
+];
+
+const ARTICLE_TOPICS = ['髪の悩み', '初心者ガイド', 'セルフケア'];
+
+const FAQ = [
+  { q: '男性でも利用しやすいですか？', a: '男性の利用も一般的です。個室の有無や担当者の指名は店舗ごとに異なるため、詳細ページや予約時にご確認ください。' },
+  { q: 'どのくらいの頻度でかけ直しますか？', a: '髪の伸び方やくせの強さによりますが、3〜6ヶ月ごとが一つの目安です。' },
+  { q: '施術にはどのくらい時間がかかりますか？', a: '一般的には2〜3時間ほどです。髪の長さやメニューで変わります。' },
+  { q: '予約の確認やキャンセルはできますか？', a: 'ページ下部の「予約確認・キャンセル」から行えます。' },
+];
+
+function Section({ id, label, title, lead, surface, children }: {
+  id?: string;
+  label: string;
+  title: string;
+  lead?: string;
+  surface?: boolean;
+  children: React.ReactNode;
 }) {
   return (
-    <div style={{ width: '160px', margin: '0 auto', position: 'relative' }}>
-      {/* 地図背景（クリック不可・視覚のみ） */}
-      <ComposableMap
-        projection="geoMercator"
-        projectionConfig={{ scale: 1700, center: [137, 37] }}
-        width={300}
-        height={320}
-        style={{ width: '100%', height: 'auto', display: 'block' }}
-      >
-        <Geographies geography={GEO_URL}>
-          {({ geographies }) =>
-            geographies.map(geo => {
-              const prefName: string = (geo.properties?.nam_ja as string) || '';
-              const regionName = PREF_TO_REGION[prefName];
-              const isSelected = selected === regionName;
-              const hasData = regionName ? active.has(regionName) : false;
-              return (
-                <Geography
-                  key={geo.rsmKey}
-                  geography={geo}
-                  fill={isSelected ? '#00838f' : hasData ? '#80cbc4' : '#bdbdbd'}
-                  stroke="#fff"
-                  strokeWidth={0.5}
-                />
-              );
-            })
-          }
-        </Geographies>
-      </ComposableMap>
-
-      {/* 絶対配置エリアボタン（地図の上に重ねる） */}
-      {REGIONS.map(r => {
-        const pos = REGION_POSITIONS[r.name];
-        if (!pos) return null;
-        const isSelected = selected === r.name;
-        const hasData = active.has(r.name);
-        return (
-          <button
-            key={r.name}
-            onClick={() => hasData && onRegionClick(r.name)}
-            style={{
-              position: 'absolute',
-              top: pos.top,
-              left: pos.left,
-              transform: 'translate(-50%, -50%)',
-              fontSize: '5.5px',
-              fontWeight: 'bold',
-              lineHeight: 1.2,
-              whiteSpace: 'nowrap',
-              padding: '1px 2px',
-              borderRadius: '2px',
-              border: 'none',
-              cursor: hasData ? 'pointer' : 'default',
-              backgroundColor: isSelected ? '#00838f' : hasData ? 'rgba(255,255,255,0.85)' : 'transparent',
-              color: isSelected ? '#fff' : hasData ? '#b71c1c' : '#9e9e9e',
-            }}
-          >
-            {r.name}
-          </button>
-        );
-      })}
-    </div>
+    <section id={id} className={`scroll-mt-16 py-8 md:py-16 ${surface ? 'bg-main-light' : 'bg-white'}`}>
+      <div className="mx-auto max-w-5xl px-4">
+        <p className="text-[11px] font-bold tracking-[0.2em] text-gold">{label}</p>
+        <h2 className="mt-1 font-serif-jp text-xl font-extrabold md:text-2xl">{title}</h2>
+        {lead && <p className="mt-2 text-xs leading-relaxed text-muted md:text-sm">{lead}</p>}
+        <div className="mt-5">{children}</div>
+      </div>
+    </section>
   );
 }
 
+function Photo({ salon, className }: { salon: Salon; className: string }) {
+  return salon.imageUrl ? (
+    <img src={salon.imageUrl} alt={salon.name} className={`${className} object-cover`} />
+  ) : (
+    <div className={`${className} flex items-center justify-center bg-main text-2xl text-gold`}>✂</div>
+  );
+}
+
+const Rating = ({ salon }: { salon: Salon }) =>
+  salon.rating > 0 ? (
+    <span className="text-xs font-bold text-gold">
+      ★ {salon.rating.toFixed(1)}
+      {salon.reviewCount > 0 && <span className="font-normal text-muted">（{salon.reviewCount}）</span>}
+    </span>
+  ) : null;
+
+const Empty = ({ children }: { children: React.ReactNode }) => (
+  <p className="rounded-lg border border-dashed border-line bg-white px-4 py-8 text-center text-sm text-muted">{children}</p>
+);
+
 export default function SalonListPage() {
-  const router = useRouter();
   const listRef = useRef<HTMLDivElement>(null);
   const [userName, setUserName] = useState('');
   const [salons, setSalons] = useState<Salon[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
-  const [selectedPref, setSelectedPref] = useState<string | null>(null);
+  const [pref, setPref] = useState('');
+  const [condition, setCondition] = useState<Condition | null>(null);
   const [searchText, setSearchText] = useState('');
+  const [showAllRanking, setShowAllRanking] = useState(false);
+  const [prices, setPrices] = useState<Record<string, { min: number; max: number }>>({});
 
   useEffect(() => {
     const init = async () => {
@@ -234,227 +153,344 @@ export default function SalonListPage() {
     fetchSalons();
   }, []);
 
-  const activeRegions = new Set<string>();
-  salons.forEach(s => {
-    REGIONS.forEach(r => { if (r.areas.includes(s.area)) activeRegions.add(r.name); });
-  });
+  // 掲載サロンのメニューから料金の幅を集計する
+  useEffect(() => {
+    if (salons.length === 0) return;
+    const fetchPrices = async () => {
+      try {
+        const snaps = await Promise.all(salons.map(s =>
+          getDocs(query(collection(db, 'salons', s.id, 'menus'), where('isActive', '==', true)))
+        ));
+        const menus = snaps.flatMap(snap => snap.docs.map(d => d.data()));
+        const result: Record<string, { min: number; max: number }> = {};
+        PRICE_ITEMS.forEach(({ keyword }) => {
+          const values = menus
+            .filter(m => String(m.name ?? '').includes(keyword))
+            .map(m => Number(String(m.price ?? '').replace(/,/g, '').match(/\d+/)?.[0] ?? 0))
+            .filter(v => v > 0);
+          if (values.length) result[keyword] = { min: Math.min(...values), max: Math.max(...values) };
+        });
+        setPrices(result);
+      } catch (e) {
+        console.error('料金取得エラー:', e);
+      }
+    };
+    fetchPrices();
+  }, [salons]);
 
-  const handleRegionClick = (name: string) => {
-    if (selectedRegion === name) {
-      setSelectedRegion(null);
-      setSelectedPref(null);
-    } else {
-      setSelectedRegion(name);
-      setSelectedPref(null);
-    }
-    setSearchText('');
-    setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-  };
+  const scrollToList = () =>
+    setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 
-  const handlePrefClick = (pref: string, regionName: string) => {
-    setSelectedRegion(regionName);
-    setSelectedPref(prev => prev === pref ? null : pref);
-    setSearchText('');
-    setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-  };
+  const selectPref = (value: string) => { setPref(value); scrollToList(); };
 
-  const filtered = salons.filter(s => {
-    let areaMatch = true;
-    if (selectedPref) {
-      const region = REGIONS.find(r => r.prefs.includes(selectedPref));
-      areaMatch = (region?.areas ?? []).some(a => (s.area || '').includes(a)) ||
-                  (s.address || '').includes(selectedPref);
-    } else if (selectedRegion) {
-      const r = REGIONS.find(reg => reg.name === selectedRegion);
-      areaMatch = (r?.areas ?? []).includes(s.area);
-    }
-    const textMatch = !searchText || s.name.includes(searchText) || (s.address || '').includes(searchText);
-    return areaMatch && textMatch;
-  });
+  const reset = () => { setPref(''); setCondition(null); setSearchText(''); };
 
-  const currentRegion = REGIONS.find(r => r.name === selectedRegion);
+  const filtered = salons.filter(s =>
+    (!pref || prefOf(s) === pref) &&
+    (!condition || condition.match(s)) &&
+    (!searchText || [s.name, s.area, s.address].some(v => (v || '').includes(searchText)))
+  );
+
+  const countByPref = (p: string) => salons.filter(s => prefOf(s) === p).length;
+
+  const popularAreas = Object.entries(
+    salons.reduce<Record<string, number>>((acc, s) => {
+      if (s.area && s.area !== 'その他') acc[s.area] = (acc[s.area] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+  const ranking = salons
+    .filter(s => s.rating > 0)
+    .sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount)
+    .slice(0, 10);
+
+  const cutSalons = salons.filter(hasGenre('カット'));
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* 固定ヘッダー */}
-      <div className="bg-main text-gray-800 p-4 sticky top-0 z-10">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold">メンズ縮毛矯正</h1>
-            <p className="text-xs text-gray-600 mt-0.5">専門サロン一覧</p>
-          </div>
-          <span className="text-sm">{userName}さん</span>
+    <div className="bg-white">
+      {/* ヘッダー */}
+      <header className="sticky top-0 z-20 border-b border-line bg-white shadow-sm">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
+          <a href="#top" className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded bg-accent font-serif-jp font-extrabold text-gold-light">髪</span>
+            <span className="leading-tight">
+              <span className="block font-serif-jp text-sm font-extrabold">メンズ縮毛矯正ナビ</span>
+              <span className="block text-[9px] tracking-[0.2em] text-muted">MENS STRAIGHT NAVI</span>
+            </span>
+          </a>
+          <nav className="hidden gap-6 text-sm font-bold md:flex">
+            <a href="#area">エリアから探す</a>
+            <a href="#ranking">ランキング</a>
+            <a href="#articles">コラム</a>
+          </nav>
+          <span className="max-w-28 truncate text-xs text-muted">{userName && `${userName}さん`}</span>
+        </div>
+      </header>
+
+      {/* メインビジュアル */}
+      <section id="top" className="bg-gradient-to-br from-main-light via-main to-line">
+        <div className="mx-auto flex min-h-80 max-w-5xl flex-col justify-center px-4 pb-16 pt-10 md:min-h-[440px]">
+          <h1 className="font-serif-jp text-3xl font-extrabold leading-snug md:text-5xl">
+            髪が整えば、<br />毎朝が軽くなる。
+          </h1>
+          <p className="mt-4 text-sm leading-relaxed md:text-base">
+            メンズ縮毛矯正のサロンを、<br />エリアや条件から探して予約できます。
+          </p>
+        </div>
+      </section>
+
+      {/* 検索パネル */}
+      <div className="relative z-10 mx-auto -mt-10 max-w-3xl px-4">
+        <div className="rounded-xl border border-line bg-white p-5 shadow-lg">
+          <p className="text-[11px] font-bold tracking-[0.2em] text-gold">NATIONWIDE</p>
+          <h2 className="font-serif-jp text-lg font-extrabold">都道府県・エリアから探す</h2>
+          <form
+            className="mt-3 flex flex-col gap-2 md:flex-row"
+            onSubmit={e => { e.preventDefault(); scrollToList(); }}
+          >
+            <select
+              aria-label="都道府県"
+              value={pref}
+              onChange={e => setPref(e.target.value)}
+              className="rounded-lg border border-line bg-white px-3 py-2.5 text-sm"
+            >
+              <option value="">エリアを選択</option>
+              {AREA_GROUPS.map(g => (
+                <optgroup key={g.name} label={g.name}>
+                  {g.prefs.map(p => <option key={p} value={p}>{p}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <input
+              aria-label="キーワード"
+              placeholder="キーワード検索（サロン名・駅・地名）"
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm outline-none focus:border-accent"
+            />
+            <button type="submit" className="cursor-pointer rounded-lg bg-accent px-6 py-2.5 text-sm font-bold text-white">検索</button>
+          </form>
+          {popularAreas.length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs font-bold text-muted">人気のエリア</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {popularAreas.map(([area, count]) => (
+                  <button
+                    key={area}
+                    onClick={() => { setSearchText(area); scrollToList(); }}
+                    className="cursor-pointer rounded-full border border-line px-3 py-1 text-xs font-bold"
+                  >
+                    {area} <span className="text-gold">{count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* エリア選択セクション */}
-      <div className="p-4 border-b bg-white">
-        <h2 className="text-xl font-bold mb-3">エリアからヘアサロンを探す</h2>
-
-        {/* 地図 */}
-        <JapanMap
-          selected={selectedRegion}
-          active={activeRegions}
-          onRegionClick={handleRegionClick}
-        />
-
-        {/* 地域ボタン（地図の下・共通） */}
-        <div className="flex flex-wrap gap-1 mt-2">
-          {REGIONS.map(r => (
+      <Section label="BY PURPOSE" title="こだわりの条件で探す" lead="優先したいことを選ぶと、合うサロンに絞り込めます。">
+        <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
+          {CONDITIONS.map(c => (
             <button
-              key={r.name}
-              onClick={() => activeRegions.has(r.name) && handleRegionClick(r.name)}
-              className={`rounded px-1.5 py-0.5 text-[10px] font-bold leading-tight transition-colors border ${
-                selectedRegion === r.name
-                  ? 'bg-accent text-white border-accent'
-                  : activeRegions.has(r.name)
-                  ? 'border-accent/50 text-accent bg-accent/5 hover:bg-accent/15 cursor-pointer'
-                  : 'border-gray-200 text-gray-400 cursor-default'
+              key={c.label}
+              aria-pressed={condition?.label === c.label}
+              onClick={() => { setCondition(condition?.label === c.label ? null : c); scrollToList(); }}
+              className={`cursor-pointer rounded-lg border px-1 py-4 text-center ${
+                condition?.label === c.label ? 'border-accent bg-accent text-white' : 'border-line bg-white'
               }`}
             >
-              {r.name}
+              <span className="block font-serif-jp text-xl font-extrabold text-gold">{c.icon}</span>
+              <span className="mt-1 block text-[11px] font-bold">{c.label}</span>
             </button>
           ))}
         </div>
+      </Section>
 
-        {/* 都道府県ボタン（地域選択後に表示） */}
-        {selectedRegion && currentRegion && (
-          <div className="mt-1.5">
-            <div className="flex flex-wrap gap-0.5 items-center">
-              {currentRegion.prefs.map(p => (
-                <button
-                  key={p}
-                  onClick={() => handlePrefClick(p, selectedRegion)}
-                  className={`rounded px-1.5 py-px text-[10px] font-medium border transition-colors cursor-pointer ${
-                    selectedPref === p
-                      ? 'bg-accent text-white border-accent'
-                      : 'border-gray-300 text-gray-600 hover:border-accent hover:text-accent'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                onClick={() => { setSelectedRegion(null); setSelectedPref(null); }}
-                className="ml-1 text-[9px] text-gray-400 underline cursor-pointer"
-              >
-                解除
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 検索バー */}
+      {/* 検索結果・サロン一覧 */}
+      <div ref={listRef} className="mx-auto max-w-5xl scroll-mt-16 px-4 pb-8">
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif-jp text-lg font-extrabold">
+            サロン一覧 <span className="text-sm text-muted">{loading ? '' : `${filtered.length}件`}</span>
+          </h2>
+          {(pref || condition || searchText) && (
+            <button onClick={reset} className="cursor-pointer text-xs underline">条件をリセット</button>
+          )}
+        </div>
         <div className="mt-4">
-          <p className="text-sm font-bold text-gray-700 mb-2">検索して探す</p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="サロン名、エリア名で探す"
-              value={searchText}
-              onChange={e => { setSearchText(e.target.value); setSelectedRegion(null); setSelectedPref(null); }}
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-accent"
-            />
-            <button className="bg-accent text-white px-4 rounded-lg font-bold text-lg cursor-pointer">
-              🔍
-            </button>
-          </div>
+          {loading ? (
+            <Empty>読み込み中...</Empty>
+          ) : filtered.length === 0 ? (
+            <Empty>条件に合うサロンはまだありません</Empty>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-3">
+              {filtered.map(salon => (
+                <div key={salon.id} className="overflow-hidden rounded-xl border border-line bg-white">
+                  <Photo salon={salon} className="h-40 w-full" />
+                  <div className="p-4">
+                    <h3 className="font-bold">{salon.name}</h3>
+                    {salon.catchCopy && <p className="mt-1 text-xs text-muted">{salon.catchCopy}</p>}
+                    <p className="mt-2"><Rating salon={salon} /></p>
+                    <div className="mt-2 space-y-0.5 text-xs text-muted">
+                      {salon.address && <p>📍 {salon.address}</p>}
+                      {salon.openHours && <p>🕐 {salon.openHours}</p>}
+                      {salon.closedDays && <p>🗓 定休日: {salon.closedDays}</p>}
+                    </div>
+                    <div className="mt-4 flex gap-2 text-center text-sm font-bold">
+                      <Link href={`/salon/${salon.id}`} className="flex-1 rounded-lg border border-accent py-2.5">詳細を見る</Link>
+                      <Link href={`/menu?salonId=${salon.id}`} className="flex-1 rounded-lg bg-accent py-2.5 text-white">予約する</Link>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 店舗一覧 */}
-      <div className="p-4" ref={listRef}>
-        {loading ? (
-          <p className="text-center text-gray-400 py-16">読み込み中...</p>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <p className="text-gray-400 text-4xl mb-4">✂</p>
-            <p className="text-gray-500">
-              {selectedPref
-                ? `${selectedPref}の店舗は現在準備中です`
-                : selectedRegion
-                ? `${selectedRegion}エリアの店舗は現在準備中です`
-                : searchText
-                ? '条件に合う店舗が見つかりません'
-                : '現在ご案内できる店舗がありません'}
-            </p>
-            <button
-              onClick={() => { setSelectedRegion(null); setSelectedPref(null); setSearchText(''); }}
-              className="mt-4 text-accent text-sm underline cursor-pointer"
-            >
-              条件をリセット
-            </button>
-          </div>
+      <Section id="ranking" surface label="NATIONWIDE OVERALL" title="全国総合ランキング TOP10" lead="掲載サロンの評価と口コミ件数の順に表示しています。">
+        {ranking.length === 0 ? (
+          <Empty>ランキングは準備中です</Empty>
         ) : (
-          <div className="space-y-4">
-            <p className="text-sm text-gray-500">
-              {selectedPref ? `${selectedPref} · ` : selectedRegion ? `${selectedRegion} · ` : ''}{filtered.length}件の店舗
-            </p>
-            {filtered.map(salon => (
-              <div key={salon.id} className="bg-white rounded-xl shadow overflow-hidden">
-                {salon.imageUrl ? (
-                  <img src={salon.imageUrl} alt={salon.name} className="w-full h-44 object-cover" />
-                ) : (
-                  <div className="w-full h-44 bg-gradient-to-br from-main to-main-light flex items-center justify-center">
-                    <span className="text-accent/40 text-6xl">✂</span>
-                  </div>
-                )}
-                <div className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1 min-w-0">
-                      <h2 className="font-bold text-lg">{salon.name}</h2>
-                      {salon.catchCopy && (
-                        <p className="text-sm text-gray-500 mt-0.5">{salon.catchCopy}</p>
-                      )}
-                    </div>
-                    {salon.rating > 0 && (
-                      <div className="text-right shrink-0 ml-3">
-                        <p className="text-yellow-500 font-bold text-sm">★ {salon.rating.toFixed(1)}</p>
-                        {salon.reviewCount > 0 && (
-                          <p className="text-xs text-gray-400">({salon.reviewCount}件)</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {salon.area && (
-                    <div className="mt-2">
-                      <span className="text-xs bg-main text-gray-700 px-2 py-1 rounded-full font-bold">{salon.area}</span>
-                    </div>
-                  )}
-                  <div className="mt-2 space-y-0.5">
-                    {salon.address && <p className="text-xs text-gray-500">📍 {salon.address}</p>}
-                    {salon.openHours && <p className="text-xs text-gray-500">🕐 {salon.openHours}</p>}
-                    {salon.closedDays && <p className="text-xs text-gray-500">🗓 定休日: {salon.closedDays}</p>}
-                  </div>
-                  <div className="flex gap-2 mt-4">
-                    <button
-                      onClick={() => router.push(`/salon/${salon.id}`)}
-                      className="flex-1 border border-accent text-accent rounded-xl py-2.5 font-bold text-sm cursor-pointer"
-                    >
-                      詳細を見る
-                    </button>
-                    <button
-                      onClick={() => router.push(`/menu?salonId=${salon.id}`)}
-                      className="flex-1 bg-accent text-white rounded-xl py-2.5 font-bold text-sm cursor-pointer"
-                    >
-                      予約する
-                    </button>
-                  </div>
-                </div>
-              </div>
+          <>
+            <ol className="space-y-2">
+              {ranking.slice(0, showAllRanking ? 10 : 5).map((salon, i) => (
+                <li key={salon.id}>
+                  <Link href={`/salon/${salon.id}`} className="flex items-center gap-3 rounded-lg border border-line bg-white p-3">
+                    <span className={`w-6 text-center font-serif-jp text-xl font-extrabold ${i < 3 ? 'text-gold' : 'text-muted'}`}>{i + 1}</span>
+                    <Photo salon={salon} className="h-16 w-16 shrink-0 rounded" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{salon.name}</span>
+                      <span className="block text-xs text-muted">{salon.area}</span>
+                      <Rating salon={salon} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            {ranking.length > 5 && (
+              <button onClick={() => setShowAllRanking(v => !v)} className="mt-3 w-full cursor-pointer py-2 text-sm font-bold">
+                {showAllRanking ? '閉じる ▴' : `6位〜${ranking.length}位を見る ▾`}
+              </button>
+            )}
+          </>
+        )}
+      </Section>
+
+      <Section label="CUT & STRAIGHT" title="カットも任せられるサロン" lead="縮毛矯正とカットを同じ店舗で予約できます。">
+        {cutSalons.length === 0 ? (
+          <Empty>掲載準備中です</Empty>
+        ) : (
+          <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+            {cutSalons.map(salon => (
+              <Link key={salon.id} href={`/salon/${salon.id}`} className="w-44 shrink-0 snap-start overflow-hidden rounded-lg border border-line">
+                <Photo salon={salon} className="h-28 w-full" />
+                <span className="block p-3">
+                  <span className="block truncate text-sm font-bold">{salon.name}</span>
+                  <span className="block text-xs text-muted">{salon.area}</span>
+                  <Rating salon={salon} />
+                </span>
+              </Link>
             ))}
           </div>
         )}
+      </Section>
 
-        <div className="mt-6 space-y-3">
-          <button onClick={() => router.push('/mypage')} className="w-full border border-accent text-accent rounded-xl p-4 font-bold cursor-pointer">
-            予約確認・キャンセル
-          </button>
-          <button onClick={() => router.push('/coupon')} className="w-full bg-yellow-400 text-white rounded-xl p-4 font-bold cursor-pointer">
-            クーポンを見る
-          </button>
+      <Section surface label="REAL VOICE" title="口コミから探す" lead="実際に利用した方の声を紹介します。">
+        <Empty>口コミは準備中です</Empty>
+      </Section>
+
+      <Section id="area" label="BY PREFECTURE" title="エリアから探す" lead="通いやすいエリアから一店を。">
+        <div className="space-y-5">
+          {AREA_GROUPS.map(g => (
+            <div key={g.name}>
+              <h3 className="border-b border-line pb-1 text-sm font-bold">
+                {g.name}
+                <span className="ml-2 text-xs font-normal text-muted">
+                  {g.prefs.length}県 / {g.prefs.reduce((n, p) => n + countByPref(p), 0)}件
+                </span>
+              </h3>
+              <div className="mt-2 grid grid-cols-3 gap-1.5 md:grid-cols-7">
+                {g.prefs.map(p => {
+                  const count = countByPref(p);
+                  return (
+                    <button
+                      key={p}
+                      disabled={count === 0}
+                      onClick={() => selectPref(p)}
+                      className="flex cursor-pointer justify-between rounded border border-line px-2 py-1.5 text-xs font-bold disabled:cursor-default disabled:text-muted"
+                    >
+                      {p}<span className="text-gold">{count || '—'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
+      </Section>
+
+      <Section surface label="PRICE GUIDE" title="料金の目安" lead="掲載サロンのメニュー料金から集計しています。">
+        <div className="grid gap-3 md:grid-cols-3">
+          {PRICE_ITEMS.map(item => {
+            const price = prices[item.keyword];
+            return (
+              <div key={item.keyword} className="rounded-lg border border-line bg-white p-4">
+                <h3 className="text-sm font-bold">{item.title}</h3>
+                <p className="mt-1 text-xs text-muted">{item.note}</p>
+                <p className="mt-3 font-serif-jp text-lg font-extrabold">
+                  {!price ? '準備中'
+                    : price.min === price.max ? `¥${price.min.toLocaleString()}`
+                    : `¥${price.min.toLocaleString()} 〜 ${price.max.toLocaleString()}`}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section id="articles" label="READ MORE" title="読みもの" lead="サロン選びやセルフケアに役立つ記事を掲載予定です。">
+        <div className="grid gap-3 md:grid-cols-3">
+          {ARTICLE_TOPICS.map(topic => (
+            <div key={topic} className="rounded-lg border border-line p-4">
+              <span className="rounded bg-main px-2 py-0.5 text-[10px] font-bold">{topic}</span>
+              <p className="mt-3 text-sm text-muted">記事は準備中です</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section surface label="FAQ" title="よくある質問">
+        <div className="space-y-2">
+          {FAQ.map(item => (
+            <details key={item.q} className="rounded-lg border border-line bg-white p-4">
+              <summary className="cursor-pointer text-sm font-bold"><span className="mr-2 text-gold">Q.</span>{item.q}</summary>
+              <p className="mt-3 text-sm leading-relaxed text-muted">{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </Section>
+
+      <section className="bg-accent py-10 text-center text-white">
+        <p className="text-[11px] font-bold tracking-[0.2em] text-gold-light">FOR SALON OWNERS</p>
+        <h2 className="mt-2 font-serif-jp text-lg font-extrabold">サロン掲載をご希望の方へ</h2>
+        <p className="mt-2 px-4 text-xs text-white/70">掲載の受付方法は準備中です。</p>
+      </section>
+
+      <footer className="border-t border-line bg-main-light px-4 py-10">
+        <div className="mx-auto max-w-5xl">
+          <p className="font-serif-jp font-extrabold">メンズ縮毛矯正ナビ</p>
+          <p className="mt-2 text-xs text-muted">メンズ縮毛矯正のサロンを探して予約できるサイトです。</p>
+          <nav className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs font-bold">
+            <a href="#ranking">総合ランキング</a>
+            <a href="#area">エリアから探す</a>
+            <Link href="/mypage">予約確認・キャンセル</Link>
+            <Link href="/coupon">クーポンを見る</Link>
+          </nav>
+          <p className="mt-6 text-[11px] text-muted">© {new Date().getFullYear()} メンズ縮毛矯正ナビ</p>
+        </div>
+      </footer>
     </div>
   );
 }

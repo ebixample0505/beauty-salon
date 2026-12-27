@@ -102,10 +102,10 @@ export default function CouponPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="bg-blue-600 text-white p-6">
+      <div className="bg-accent text-white p-6">
         <button onClick={() => router.push('/')} className="text-sm mb-2 cursor-pointer">← 戻る</button>
         <h1 className="text-xl font-bold">クーポン一覧</h1>
-        <p className="text-sm mt-1 text-blue-100">お得なクーポンをご利用ください</p>
+        <p className="text-sm mt-1 text-gold-light">お得なクーポンをご利用ください</p>
       </div>
 
       <div className="p-4">
@@ -124,14 +124,14 @@ export default function CouponPage() {
                   className={`bg-white rounded-xl shadow overflow-hidden ${isUsed ? 'opacity-60' : ''}`}
                 >
                   {/* クーポンヘッダー */}
-                  <div className="bg-blue-600 text-white px-4 py-3 flex justify-between items-center">
+                  <div className="bg-accent text-white px-4 py-3 flex justify-between items-center">
                     <span className="font-bold text-lg">
                       {coupon.discountType === 'percent'
                         ? `${coupon.discountValue}% OFF`
                         : `¥${coupon.discountValue.toLocaleString()} OFF`}
                     </span>
                     {isUsed && (
-                      <span className="bg-white text-blue-600 text-xs font-bold px-2 py-1 rounded-full">
+                      <span className="bg-white text-accent text-xs font-bold px-2 py-1 rounded-full">
                         使用済み
                       </span>
                     )}
@@ -155,7 +155,7 @@ export default function CouponPage() {
                       className={`w-full py-3 rounded-xl font-bold text-sm ${
                         isUsed
                           ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                          : 'bg-blue-600 text-white cursor-pointer'
+                          : 'bg-accent text-white cursor-pointer'
                       }`}
                     >
                       {isUsed ? '使用済み' : usingCoupon === coupon.id ? '処理中...' : 'クーポンを使う'}

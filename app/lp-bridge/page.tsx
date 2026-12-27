@@ -21,12 +21,12 @@ function BridgeContent() {
   return (
     <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center">
       <MetaPixel />
-      <div className="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full mb-4" />
+      <div className="animate-spin h-8 w-8 border-4 border-accent border-t-transparent rounded-full mb-4" />
       <p className="text-gray-600 font-bold">公式LINEアカウントへ移動しています...</p>
       <p className="text-xs text-gray-400 mt-2">自動で切り替わらない場合はこちら</p>
       <a
         href={LINE_ADD_FRIEND_URL}
-        className="mt-3 text-blue-600 underline text-sm font-bold cursor-pointer"
+        className="mt-3 text-accent underline text-sm font-bold cursor-pointer"
       >
         友だち追加はこちら
       </a>

@@ -2,7 +2,7 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #1b2a4a;
 }
 
 @theme inline {
@@ -10,20 +10,22 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --color-main: #b2ebf2;
-  --color-main-light: #e0f7fa;
-  --color-accent: #00838f;
+  --font-serif-jp: var(--font-shippori), "Yu Mincho", serif;
+  --color-main: #eee9de;
+  --color-main-light: #f8f7f4;
+  --color-accent: #1b2a4a;
+  --color-gold: #b8935a;
+  --color-gold-light: #e8d5a3;
+  --color-line: #ddd8ce;
+  --color-muted: #7a8599;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, Arial, sans-serif;
 }

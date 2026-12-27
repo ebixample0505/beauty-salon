@@ -135,7 +135,7 @@ export default function MyPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="bg-blue-600 text-white p-6">
+      <div className="bg-accent text-white p-6">
         <button onClick={() => router.push('/')} className="text-sm mb-2 cursor-pointer">← 戻る</button>
         <h1 className="text-xl font-bold">予約確認・履歴</h1>
       </div>
@@ -146,13 +146,13 @@ export default function MyPage() {
           onClick={() => setActiveTab('upcoming')}
           className={`flex-1 py-3 font-bold text-sm cursor-pointer ${
             activeTab === 'upcoming'
-              ? 'border-b-2 border-blue-600 text-blue-600'
+              ? 'border-b-2 border-accent text-accent'
               : 'text-gray-500'
           }`}
         >
           予約済み
           {upcomingBookings.length > 0 && (
-            <span className="ml-1 bg-blue-600 text-white text-xs rounded-full px-1.5 py-0.5">
+            <span className="ml-1 bg-accent text-white text-xs rounded-full px-1.5 py-0.5">
               {upcomingBookings.length}
             </span>
           )}
@@ -161,7 +161,7 @@ export default function MyPage() {
           onClick={() => setActiveTab('history')}
           className={`flex-1 py-3 font-bold text-sm cursor-pointer ${
             activeTab === 'history'
-              ? 'border-b-2 border-blue-600 text-blue-600'
+              ? 'border-b-2 border-accent text-accent'
               : 'text-gray-500'
           }`}
         >
@@ -182,7 +182,7 @@ export default function MyPage() {
               <p>予約はありません</p>
               <button
                 onClick={() => router.push('/')}
-                className="mt-4 bg-blue-600 text-white rounded-xl px-6 py-3 font-bold cursor-pointer"
+                className="mt-4 bg-accent text-white rounded-xl px-6 py-3 font-bold cursor-pointer"
               >
                 予約する
               </button>
