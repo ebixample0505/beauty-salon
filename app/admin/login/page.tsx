@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { browserSessionPersistence, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { browserSessionPersistence, GoogleAuthProvider, sendPasswordResetEmail, signInWithPopup, setPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebaseAuth';
 import { adminFetch } from '@/lib/adminAuth';
 
@@ -16,13 +16,27 @@ export default function AdminLoginPage() {
       setError('メールアドレスとパスワードを入力してください');
       return;
     }
+    await signInAsAdmin(
+      () => signInWithEmailAndPassword(auth, email, password),
+      'メールアドレスまたはパスワードが正しくありません'
+    );
+  };
+
+  const handleGoogleLogin = () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return signInAsAdmin(() => signInWithPopup(auth, provider), 'Googleでログインできませんでした');
+  };
+
+  const signInAsAdmin = async (signIn: () => Promise<unknown>, failureMessage: string) => {
     setLoading(true);
     setError('');
     setNotice('');
 
     try {
-      await setPersistence(auth, browserSessionPersistence);
-      await signInWithEmailAndPassword(auth, email, password);
+      // ポップアップがブロックされないよう、awaitせずに設定する（サインインはこの完了後に処理される）
+      setPersistence(auth, browserSessionPersistence);
+      await signIn();
       const res = await adminFetch('/api/admin-auth', { method: 'POST' });
       if (res.ok) {
         window.location.href = '/admin';
@@ -31,7 +45,7 @@ export default function AdminLoginPage() {
         setError('このアカウントには管理者権限がありません');
       }
     } catch {
-      setError('メールアドレスまたはパスワードが正しくありません');
+      setError(failureMessage);
     } finally {
       setLoading(false);
     }
@@ -57,7 +71,7 @@ export default function AdminLoginPage() {
       <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-800">管理画面ログイン</h1>
-          <p className="text-gray-500 text-sm mt-2">メールアドレスとパスワードを入力してください</p>
+          <p className="text-gray-500 text-sm mt-2">管理者アカウントでログインしてください</p>
         </div>
 
         <div className="space-y-4">
@@ -91,6 +105,14 @@ export default function AdminLoginPage() {
             className="w-full bg-gray-800 text-white rounded-xl py-3 font-bold text-lg disabled:opacity-50"
           >
             {loading ? 'ログイン中...' : 'ログイン'}
+          </button>
+
+          <button
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            className="w-full border-2 border-gray-200 text-gray-800 rounded-xl py-3 font-bold disabled:opacity-50"
+          >
+            Googleでログイン
           </button>
 
           <button onClick={handleReset} className="w-full text-sm text-gray-500 underline">

@@ -1,12 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { firebaseConfig } from '@/lib/firebase';
 
-// IDトークンの検証はプロジェクトIDだけで行える（サービスアカウントキーは不要）
-const APP_NAME = 'admin-auth';
-const app =
-  getApps().find(a => a.name === APP_NAME) ??
-  initializeApp({ projectId: 'dental-clinic-app-433f7' }, APP_NAME);
+// IDトークンをGoogleに照会して、有効ならUIDを返す（サービスアカウントキーは不要）
+async function uidOf(token: string): Promise<string | null> {
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: token }),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) return null;
+  const user = (await res.json()).users?.[0];
+  return user && !user.disabled ? user.localId : null;
+}
 
 /**
  * 管理者のリクエストなら null、そうでなければ返すべきエラーレスポンスを返す。
@@ -16,12 +25,8 @@ export async function rejectNonAdmin(req: NextRequest): Promise<NextResponse | n
   const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
   if (!token) return NextResponse.json({ error: 'ログインしてください' }, { status: 401 });
 
-  let uid: string;
-  try {
-    uid = (await getAuth(app).verifyIdToken(token)).uid;
-  } catch {
-    return NextResponse.json({ error: 'ログインし直してください' }, { status: 401 });
-  }
+  const uid = await uidOf(token);
+  if (!uid) return NextResponse.json({ error: 'ログインし直してください' }, { status: 401 });
 
   const admins = (process.env.ADMIN_UIDS ?? '').split(',').map(s => s.trim()).filter(Boolean);
   return admins.includes(uid)

@@ -2,7 +2,7 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyA4qiEaMPJcEduWw4xeBlA7uTJOsuMBYZg",
   authDomain: "dental-clinic-app-433f7.firebaseapp.com",
   projectId: "dental-clinic-app-433f7",
