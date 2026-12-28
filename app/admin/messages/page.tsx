@@ -148,7 +148,7 @@ export default function AdminMessagesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           targets: targets.map(t => t.lineUserId),
-          content: content + `\n\n詳細・予約はこちら\nhttps://dental-clinic-indol-pi.vercel.app?mid=${messageRef.id}`,
+          content: content + `\n\n詳細・予約はこちら\nhttps://test-beauty-salon.vercel.app?mid=${messageRef.id}`,
         }),
       });
 
