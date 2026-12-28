@@ -7,7 +7,6 @@ import {
   updateDoc, doc, deleteDoc, orderBy, query
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { requireAdminAuth } from '@/lib/adminAuth';
 import AdminHeader from '@/components/AdminHeader';
 
 const AREA_OPTIONS = ['渋谷', '新宿', '銀座', '表参道', '池袋', '原宿', '恵比寿', '六本木', '上野', 'その他'];
@@ -62,7 +61,6 @@ export default function AdminSalonsPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchSalons();
   }, []);
 

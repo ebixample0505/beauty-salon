@@ -6,7 +6,6 @@ import {
   collection, getDocs,
   doc, deleteDoc
 } from 'firebase/firestore';
-import { requireAdminAuth } from '@/lib/adminAuth';
 
 type Customer = {
   id: string;
@@ -37,7 +36,6 @@ export default function AdminCustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchAll();
   }, []);
 

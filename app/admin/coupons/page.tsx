@@ -6,7 +6,6 @@ import {
   collection, getDocs, addDoc,
   updateDoc, doc, deleteDoc
 } from 'firebase/firestore';
-import { requireAdminAuth } from '@/lib/adminAuth';
 
 type Coupon = {
   id: string;
@@ -38,7 +37,6 @@ export default function AdminCouponsPage() {
   });
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchCoupons();
   }, []);
 

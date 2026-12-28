@@ -60,11 +60,6 @@ export default function AdminPage() {
   const [weekStart, setWeekStart] = useState(getWeekStart(today));
 
   useEffect(() => {
-    const isAuthenticated = sessionStorage.getItem('admin_authenticated') === 'true';
-    if (!isAuthenticated) {
-      window.location.href = '/admin/login';
-      return;
-    }
     fetchBookings();
   }, []);
 

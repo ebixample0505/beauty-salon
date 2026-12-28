@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rejectNonAdmin } from '@/lib/adminServer';
 
 export async function POST(req: NextRequest) {
+  const rejected = await rejectNonAdmin(req);
+  if (rejected) return rejected;
+
   try {
     const { targets, content } = await req.json();
 

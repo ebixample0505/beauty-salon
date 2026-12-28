@@ -7,7 +7,6 @@ import {
   updateDoc, doc, deleteDoc, orderBy, query, getDoc
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { requireAdminAuth } from '@/lib/adminAuth';
 import AdminHeader from '@/components/AdminHeader';
 
 const DAYS = ['月', '火', '水', '木', '金', '土', '日'];
@@ -67,7 +66,6 @@ export default function AdminSalonStaffPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchSalonName();
     fetchStaff();
   }, [salonId]);

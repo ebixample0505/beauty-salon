@@ -1,11 +1,11 @@
 'use client';
+import { adminFetch } from '@/lib/adminAuth';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import {
   collection, getDocs, addDoc
 } from 'firebase/firestore';
-import { requireAdminAuth } from '@/lib/adminAuth';
 
 type Customer = {
   id: string;
@@ -50,7 +50,6 @@ export default function AdminMessagesPage() {
   const [previewTargets, setPreviewTargets] = useState<Customer[]>([]);
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchAll();
   }, []);
 
@@ -143,7 +142,7 @@ export default function AdminMessagesPage() {
         createdAt: new Date(),
       });
 
-      const res = await fetch('/api/send-message', {
+      const res = await adminFetch('/api/send-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

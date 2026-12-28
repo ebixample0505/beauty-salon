@@ -6,7 +6,6 @@ import {
   collection, getDocs, addDoc,
   updateDoc, doc, deleteDoc, orderBy, query, getDoc
 } from 'firebase/firestore';
-import { requireAdminAuth } from '@/lib/adminAuth';
 import AdminHeader from '@/components/AdminHeader';
 
 type Menu = {
@@ -39,7 +38,6 @@ export default function AdminSalonMenusPage() {
   });
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchSalonName();
     fetchMenus();
   }, [salonId]);

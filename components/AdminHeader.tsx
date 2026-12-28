@@ -1,5 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
+import { adminLogout } from '@/lib/adminAuth';
 
 type NavItem = { label: string; href: string };
 
@@ -23,11 +24,6 @@ type Props = {
 export default function AdminHeader({ title, subtitle, currentPath }: Props) {
   const router = useRouter();
 
-  const handleLogout = () => {
-    sessionStorage.removeItem('admin_authenticated');
-    window.location.href = '/admin/login';
-  };
-
   return (
     <div className="bg-gray-800 text-white p-4">
       <h1 className="text-lg font-bold">{title}</h1>
@@ -47,7 +43,7 @@ export default function AdminHeader({ title, subtitle, currentPath }: Props) {
           </button>
         ))}
         <button
-          onClick={handleLogout}
+          onClick={adminLogout}
           className="bg-red-600 text-white text-xs px-3 py-1.5 rounded-lg font-bold"
         >
           ログアウト

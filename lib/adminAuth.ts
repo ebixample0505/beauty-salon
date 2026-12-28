@@ -1,17 +1,15 @@
-export const checkAdminAuth = () => {
-  if (typeof window === 'undefined') return false;
-  return sessionStorage.getItem('admin_authenticated') === 'true';
-};
+import { signOut } from 'firebase/auth';
+import { auth } from '@/lib/firebaseAuth';
 
-export const requireAdminAuth = (_router: any) => {
-  if (!checkAdminAuth()) {
-    window.location.href = '/admin/login';
-    return false;
-  }
-  return true;
-};
+/** ログイン中の管理者のIDトークンを付けて fetch する */
+export async function adminFetch(input: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  const token = await auth.currentUser?.getIdToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  return fetch(input, { ...init, headers });
+}
 
-export const adminLogout = (_router: any) => {
-  sessionStorage.removeItem('admin_authenticated');
+export const adminLogout = async () => {
+  await signOut(auth);
   window.location.href = '/admin/login';
 };

@@ -5,7 +5,6 @@ import {
   collection, getDocs, addDoc,
   updateDoc, doc, deleteDoc, orderBy, query
 } from 'firebase/firestore';
-import { requireAdminAuth } from '@/lib/adminAuth';
 import { useRouter } from 'next/navigation';
 import AdminHeader from '@/components/AdminHeader';
 
@@ -35,7 +34,6 @@ export default function AdminMenusPage() {
   });
 
   useEffect(() => {
-    if (!requireAdminAuth(router)) return;
     fetchMenus();
   }, []);
 

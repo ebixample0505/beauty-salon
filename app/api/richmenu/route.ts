@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rejectNonAdmin } from '@/lib/adminServer';
 
 type MenuItem = {
   label: string;
@@ -17,9 +18,12 @@ const ICON_ROW_HEIGHT = 718; // (1686 - 250) / 2
 const COL_WIDTHS = [833, 833, 834]; // 合計2500
 
 export async function POST(req: NextRequest) {
+  const rejected = await rejectNonAdmin(req);
+  if (rejected) return rejected;
+
   try {
     const { tabAItems, tabBItems, tabALabel, tabBLabel }: TabData = await req.json();
-    const token = process.env.LINE_CHANNEL_ACCESS_TOKEN || 'NjilBySvWVCa3UMa5T9/PMO7HDPwP9ACKIsQH6LI1OwoX7Z+WQwN1yLN475XRKv4/hIN7v3A2zc2/lQcZitUSK9K8LC2++Ta9II8+76LQQn2UTkr03iASyz9XYLNlfjSjn0BGmypcVqC4/7xErh5mAdB04t89/1O/w1cDnyilFU=';
+    const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -147,8 +151,11 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const rejected = await rejectNonAdmin(req);
+  if (rejected) return rejected;
+
   try {
-    const token = process.env.LINE_CHANNEL_ACCESS_TOKEN || 'NjilBySvWVCa3UMa5T9/PMO7HDPwP9ACKIsQH6LI1OwoX7Z+WQwN1yLN475XRKv4/hIN7v3A2zc2/lQcZitUSK9K8LC2++Ta9II8+76LQQn2UTkr03iASyz9XYLNlfjSjn0BGmypcVqC4/7xErh5mAdB04t89/1O/w1cDnyilFU=';
+    const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
 
     const formData = await req.formData();
     const image = formData.get('image') as File;

@@ -1,4 +1,5 @@
 'use client';
+import { adminFetch } from '@/lib/adminAuth';
 import { useState, useEffect } from 'react';
 import AdminHeader from '@/components/AdminHeader';
 
@@ -41,13 +42,6 @@ export default function AdminRichMenuPage() {
   const [uploadMessageB, setUploadMessageB] = useState('');
   const [activePreview, setActivePreview] = useState<'A' | 'B'>('A');
 
-  useEffect(() => {
-    const isAuthenticated = sessionStorage.getItem('admin_authenticated') === 'true';
-    if (!isAuthenticated) {
-      window.location.href = '/admin/login';
-    }
-  }, []);
-
   const handleCreate = async () => {
     setLoading(true);
     setMessage('');
@@ -56,7 +50,7 @@ export default function AdminRichMenuPage() {
     setUploadMessageA('');
     setUploadMessageB('');
     try {
-      const res = await fetch('/api/richmenu', {
+      const res = await adminFetch('/api/richmenu', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tabAItems, tabBItems, tabALabel, tabBLabel }),
@@ -87,7 +81,7 @@ export default function AdminRichMenuPage() {
       formData.append('tabBId', tabBId);
       formData.append('isLastUpload', tab === 'B' ? 'true' : 'false');
 
-      const res = await fetch('/api/richmenu', {
+      const res = await adminFetch('/api/richmenu', {
         method: 'PUT',
         body: formData,
       });

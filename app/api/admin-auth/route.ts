@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rejectNonAdmin } from '@/lib/adminServer';
 
 export async function POST(req: NextRequest) {
-  const { password } = await req.json();
-
-  if (password === 'takuto0505') {
-    return NextResponse.json({ success: true });
-  } else {
-    return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
-  }
+  return (await rejectNonAdmin(req)) ?? NextResponse.json({ success: true });
 }
