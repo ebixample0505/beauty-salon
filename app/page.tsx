@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
+import SiteHeader from '@/components/SiteHeader';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import liff from '@line/liff';
@@ -209,24 +210,7 @@ export default function SalonListPage() {
 
   return (
     <div className="bg-white">
-      {/* ヘッダー */}
-      <header className="sticky top-0 z-20 border-b border-line bg-white shadow-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-          <a href="#top" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded bg-accent font-serif-jp font-extrabold text-gold-light">髪</span>
-            <span className="leading-tight">
-              <span className="block font-serif-jp text-sm font-extrabold">メンズ縮毛矯正ナビ</span>
-              <span className="block text-[9px] tracking-[0.2em] text-muted">MENS STRAIGHT NAVI</span>
-            </span>
-          </a>
-          <nav className="hidden gap-6 text-sm font-bold md:flex">
-            <a href="#area">エリアから探す</a>
-            <a href="#ranking">ランキング</a>
-            <a href="#articles">コラム</a>
-          </nav>
-          <span className="max-w-28 truncate text-xs text-muted">{userName && `${userName}さん`}</span>
-        </div>
-      </header>
+      <SiteHeader userName={userName} />
 
       {/* メインビジュアル */}
       <section id="top" className="bg-gradient-to-br from-main-light via-main to-line">

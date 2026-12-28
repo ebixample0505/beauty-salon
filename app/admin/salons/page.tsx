@@ -28,7 +28,17 @@ type Salon = {
   phone: string;
   isActive: boolean;
   order: number;
+  images?: string[];
+  station?: string;
+  walkMinutes?: number;
+  mensOnly?: boolean;
+  points?: Point[];
 };
+
+type Point = { title: string; body: string };
+
+const MAX_SUB_PHOTOS = 6;
+const emptyPoints = (): Point[] => [0, 1, 2].map(() => ({ title: '', body: '' }));
 
 const emptyForm = {
   name: '',
@@ -45,6 +55,11 @@ const emptyForm = {
   phone: '',
   isActive: true,
   order: 0,
+  images: [] as string[],
+  station: '',
+  walkMinutes: 0,
+  mensOnly: false,
+  points: emptyPoints(),
 };
 
 export default function AdminSalonsPage() {
@@ -58,6 +73,7 @@ export default function AdminSalonsPage() {
   const [form, setForm] = useState(emptyForm);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState('');
+  const [subFiles, setSubFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -86,6 +102,7 @@ export default function AdminSalonsPage() {
     setShowForm(false);
     setPhotoFile(null);
     setPhotoPreview('');
+    setSubFiles([]);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -105,7 +122,13 @@ export default function AdminSalonsPage() {
       phone: salon.phone || '',
       isActive: salon.isActive ?? true,
       order: salon.order ?? 0,
+      images: salon.images || [],
+      station: salon.station || '',
+      walkMinutes: salon.walkMinutes || 0,
+      mensOnly: salon.mensOnly ?? false,
+      points: emptyPoints().map((p, i) => salon.points?.[i] ?? p),
     });
+    setSubFiles([]);
     setEditSalon(salon);
     setPhotoPreview(salon.imageUrl || '');
     setPhotoFile(null);
@@ -140,6 +163,11 @@ export default function AdminSalonsPage() {
         phone: form.phone,
         isActive: form.isActive,
         order: Number(form.order) || 0,
+        images: form.images,
+        station: form.station,
+        walkMinutes: Number(form.walkMinutes) || 0,
+        mensOnly: form.mensOnly,
+        points: form.points,
       };
 
       let salonId = editSalon?.id;
@@ -160,6 +188,15 @@ export default function AdminSalonsPage() {
         await uploadBytes(storageRef, photoFile);
         const url = await getDownloadURL(storageRef);
         await updateDoc(doc(db, 'salons', salonId), { imageUrl: url });
+      }
+
+      if (subFiles.length > 0 && salonId) {
+        const urls = await Promise.all(subFiles.map(async (file, i) => {
+          const subRef = ref(storage, `salons/${salonId}_${Date.now()}_${i}.jpg`);
+          await uploadBytes(subRef, file);
+          return getDownloadURL(subRef);
+        }));
+        await updateDoc(doc(db, 'salons', salonId), { images: [...form.images, ...urls] });
       }
 
       alert(editSalon ? '店舗情報を更新しました' : '店舗を登録しました');
@@ -230,6 +267,91 @@ export default function AdminSalonsPage() {
                   className="text-sm"
                 />
               </div>
+            </div>
+
+            {/* 追加の写真 */}
+            <div>
+              <label className="text-sm font-bold text-gray-700">追加の写真（最大{MAX_SUB_PHOTOS}枚）</label>
+              {form.images.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {form.images.map(url => (
+                    <div key={url} className="w-20">
+                      <img src={url} alt="" className="w-20 h-20 object-cover rounded-lg border" />
+                      <button
+                        type="button"
+                        onClick={() => setForm(f => ({ ...f, images: f.images.filter(u => u !== url) }))}
+                        className="w-full text-xs text-red-500"
+                      >
+                        外す
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <input
+                key={editSalon?.id ?? 'new'}
+                type="file"
+                multiple
+                accept="image/png,image/jpeg"
+                onChange={e => setSubFiles(Array.from(e.target.files ?? []).slice(0, MAX_SUB_PHOTOS - form.images.length))}
+                className="text-sm mt-1"
+              />
+              {subFiles.length > 0 && <p className="text-xs text-gray-500">{subFiles.length}枚を追加します</p>}
+            </div>
+
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <label className="text-sm font-bold text-gray-700">最寄り駅</label>
+                <input
+                  type="text"
+                  placeholder="例：渋谷駅"
+                  value={form.station}
+                  onChange={e => setForm({ ...form, station: e.target.value })}
+                  className="w-full border rounded-lg p-2 mt-1"
+                />
+              </div>
+              <div className="w-28">
+                <label className="text-sm font-bold text-gray-700">徒歩（分）</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={form.walkMinutes}
+                  onChange={e => setForm({ ...form, walkMinutes: Number(e.target.value) })}
+                  className="w-full border rounded-lg p-2 mt-1"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm font-bold text-gray-700">
+              <input
+                type="checkbox"
+                checked={form.mensOnly}
+                onChange={e => setForm({ ...form, mensOnly: e.target.checked })}
+                className="w-4 h-4"
+              />
+              メンズ専門
+            </label>
+
+            <div>
+              <label className="text-sm font-bold text-gray-700">おすすめポイント（3つまで）</label>
+              {form.points.map((point, i) => (
+                <div key={i} className="mt-2 rounded-lg border p-2 space-y-2">
+                  <input
+                    type="text"
+                    placeholder={`ポイント${i + 1}の見出し`}
+                    value={point.title}
+                    onChange={e => setForm(f => ({ ...f, points: f.points.map((p, j) => j === i ? { ...p, title: e.target.value } : p) }))}
+                    className="w-full border rounded-lg p-2 text-sm"
+                  />
+                  <textarea
+                    placeholder="説明"
+                    rows={2}
+                    value={point.body}
+                    onChange={e => setForm(f => ({ ...f, points: f.points.map((p, j) => j === i ? { ...p, body: e.target.value } : p) }))}
+                    className="w-full border rounded-lg p-2 text-sm"
+                  />
+                </div>
+              ))}
             </div>
 
             <div>

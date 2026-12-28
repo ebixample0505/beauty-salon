@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import SiteHeader from '@/components/SiteHeader';
 
 type Salon = {
   id: string;
@@ -13,44 +15,51 @@ type Salon = {
   area: string;
   genres: string[];
   imageUrl: string;
-  images: string[];
+  images?: string[];
   rating: number;
   reviewCount: number;
   openHours: string;
   closedDays: string;
   phone: string;
+  station?: string;
+  walkMinutes?: number;
+  mensOnly?: boolean;
+  points?: { title: string; body: string }[];
 };
 
-type Staff = {
-  id: string;
-  name: string;
-  photoUrl: string;
-  title: string;
-  bio: string;
-  isActive: boolean;
-  order: number;
-};
+type Staff = { id: string; name: string; photoUrl: string; title: string; bio: string; order: number };
+type Menu = { id: string; name: string; time: string; price: string; description: string; order: number };
 
-type Menu = {
-  id: string;
-  name: string;
-  time: string;
-  price: string;
-  description: string;
-  isActive: boolean;
-  order: number;
-};
+const priceValue = (price: string) => Number(String(price ?? '').replace(/,/g, '').match(/\d+/)?.[0] ?? 0);
+
+function Heading({ no, label, title }: { no: string; label: string; title: string }) {
+  return (
+    <div className="mb-5">
+      <p className="text-xs tracking-[0.25em] text-gold">— {label} / {no}</p>
+      <h2 className="mt-2 text-xl font-bold md:text-2xl">{title}</h2>
+    </div>
+  );
+}
+
+function Stat({ label, value, unit, note }: { label: string; value: string; unit?: string; note: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-white px-1 py-4 text-center">
+      <p className="text-[10px] tracking-[0.2em] text-gold">{label}</p>
+      <p className="mt-1 text-xl font-bold md:text-2xl">
+        {value}{unit && <span className="ml-0.5 text-xs text-muted">{unit}</span>}
+      </p>
+      <p className="mt-0.5 truncate text-[11px] text-muted">{note}</p>
+    </div>
+  );
+}
 
 export default function SalonDetailPage() {
-  const router = useRouter();
-  const params = useParams();
-  const salonId = params.salonId as string;
-
+  const salonId = useParams().salonId as string;
   const [salon, setSalon] = useState<Salon | null>(null);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [menus, setMenus] = useState<Menu[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'info' | 'menu' | 'staff'>('info');
+  const [photoIndex, setPhotoIndex] = useState(0);
 
   useEffect(() => {
     if (!salonId) return;
@@ -61,20 +70,9 @@ export default function SalonDetailPage() {
           getDocs(query(collection(db, 'salons', salonId, 'staff'), where('isActive', '==', true))),
           getDocs(query(collection(db, 'salons', salonId, 'menus'), where('isActive', '==', true))),
         ]);
-
-        if (salonSnap.exists()) {
-          setSalon({ id: salonSnap.id, ...salonSnap.data() } as Salon);
-        }
-
-        const staffData = staffSnap.docs
-          .map(d => ({ id: d.id, ...d.data() }) as Staff)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setStaffList(staffData);
-
-        const menuData = menuSnap.docs
-          .map(d => ({ id: d.id, ...d.data() }) as Menu)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setMenus(menuData);
+        if (salonSnap.exists()) setSalon({ id: salonSnap.id, ...salonSnap.data() } as Salon);
+        setStaffList(staffSnap.docs.map(d => ({ id: d.id, ...d.data() }) as Staff).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+        setMenus(menuSnap.docs.map(d => ({ id: d.id, ...d.data() }) as Menu).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
       } catch (e) {
         console.error('データ取得エラー:', e);
       } finally {
@@ -84,195 +82,219 @@ export default function SalonDetailPage() {
     fetchData();
   }, [salonId]);
 
-  if (loading) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <p className="text-gray-400">読み込み中...</p>
-    </div>
-  );
+  if (loading) return <p className="p-16 text-center text-muted">読み込み中...</p>;
 
   if (!salon) return (
-    <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-      <p className="text-gray-500">店舗が見つかりません</p>
-      <button onClick={() => router.push('/')} className="text-accent underline cursor-pointer">
-        店舗一覧へ戻る
-      </button>
+    <div className="p-16 text-center">
+      <p className="text-muted">店舗が見つかりません</p>
+      <Link href="/" className="mt-4 inline-block underline">店舗一覧へ戻る</Link>
     </div>
   );
 
-  return (
-    <div className="min-h-screen bg-white pb-24">
-      {/* ヘッダー画像 */}
-      {salon.imageUrl ? (
-        <div className="relative">
-          <img src={salon.imageUrl} alt={salon.name} className="w-full h-56 object-cover" />
-          <button
-            onClick={() => router.push('/')}
-            className="absolute top-4 left-4 bg-white bg-opacity-90 rounded-full px-3 py-1.5 text-sm font-bold shadow cursor-pointer"
-          >
-            ← 戻る
-          </button>
-        </div>
-      ) : (
-        <div className="bg-main text-gray-800 p-6 relative">
-          <button onClick={() => router.push('/')} className="text-sm mb-3 cursor-pointer opacity-80">
-            ← 店舗一覧
-          </button>
-        </div>
-      )}
+  const photos = [salon.imageUrl, ...(salon.images ?? [])].filter(Boolean);
+  const points = (salon.points ?? []).filter(p => p.title || p.body);
+  const prices = menus.map(m => priceValue(m.price)).filter(v => v > 0);
+  const fromPrice = prices.length ? `¥${Math.min(...prices).toLocaleString()}` : null;
+  const pref = salon.address?.match(/北海道|東京都|京都府|大阪府|[^\s\d]{2,3}県/)?.[0];
+  const access = salon.station && salon.walkMinutes ? `${salon.station}徒歩${salon.walkMinutes}分` : null;
+  const reserveHref = `/menu?salonId=${salonId}`;
 
-      {/* 店舗基本情報 */}
-      <div className="bg-white p-4 shadow-sm">
-        {!salon.imageUrl && (
-          <button onClick={() => router.push('/')} className="text-sm text-accent mb-2 cursor-pointer block">
-            ← 店舗一覧
-          </button>
-        )}
-        <h1 className="text-2xl font-bold">{salon.name}</h1>
-        {salon.catchCopy && <p className="text-gray-500 mt-1">{salon.catchCopy}</p>}
+  const info = [
+    ['住所', salon.address],
+    ['アクセス', access],
+    ['営業時間', salon.openHours],
+    ['定休日', salon.closedDays],
+    ['電話番号', salon.phone],
+    ['対応メニュー', (salon.genres ?? []).join('、')],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
 
-        <div className="flex flex-wrap gap-1 mt-2">
-          {salon.area && (
-            <span className="text-xs bg-main text-gray-700 px-2 py-1 rounded-full font-bold">
-              {salon.area}
-            </span>
-          )}
-          {(salon.genres || []).map(g => (
-            <span key={g} className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">
-              {g}
-            </span>
-          ))}
-        </div>
+  // 登録内容がある項目だけを表示し、番号を詰める
+  const sections = [
+    points.length > 0 && { id: 'points', label: "PICK UP", title: 'このサロンのおすすめポイント', nav: 'おすすめポイント' },
+    salon.description && { id: 'about', label: 'ABOUT', title: 'サロン紹介', nav: 'サロン紹介' },
+    { id: 'menu', label: 'MENU', title: 'メニュー・料金', nav: 'メニュー・料金' },
+    { id: 'access', label: 'ACCESS', title: 'アクセス・基本情報', nav: 'アクセス・基本情報' },
+    staffList.length > 0 && { id: 'staff', label: 'STYLIST', title: 'スタイリスト', nav: 'スタイリスト' },
+  ].filter(Boolean as unknown as <T>(v: T) => v is Exclude<T, false | '' | undefined>)
+    .map((s, i) => ({ ...s, no: String(i + 1).padStart(2, '0') }));
 
-        {salon.rating > 0 && (
-          <div className="flex items-center gap-2 mt-2">
-            <span className="text-yellow-500 font-bold">★ {salon.rating.toFixed(1)}</span>
-            {salon.reviewCount > 0 && (
-              <span className="text-sm text-gray-400">({salon.reviewCount}件のクチコミ)</span>
-            )}
+  const body = (id: string) => {
+    if (id === 'points') return (
+      <div className="grid gap-5 md:grid-cols-3 md:gap-4">
+        {points.map((p, i) => (
+          <div key={i} className="relative rounded-xl border border-line bg-main-light p-5 pt-7">
+            <span className="absolute -top-3 left-5 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-sm font-bold text-white">{i + 1}</span>
+            <h3 className="font-bold">{p.title}</h3>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-loose text-muted">{p.body}</p>
           </div>
-        )}
-      </div>
-
-      {/* タブ */}
-      <div className="flex bg-white border-b sticky top-0 z-10">
-        {(['info', 'menu', 'staff'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-3 text-sm font-bold cursor-pointer border-b-2 transition-colors ${
-              activeTab === tab
-                ? 'border-accent text-accent'
-                : 'border-transparent text-gray-500'
-            }`}
-          >
-            {tab === 'info' ? '店舗情報' : tab === 'menu' ? 'メニュー' : 'スタイリスト'}
-          </button>
         ))}
       </div>
-
-      <div className="p-4">
-        {/* 店舗情報タブ */}
-        {activeTab === 'info' && (
-          <div className="space-y-4">
-            {salon.description && (
-              <div className="bg-white rounded-xl p-4 shadow-sm">
-                <h2 className="font-bold mb-2">サロンについて</h2>
-                <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">{salon.description}</p>
-              </div>
+    );
+    if (id === 'about') return <p className="whitespace-pre-wrap text-sm leading-loose">{salon.description}</p>;
+    if (id === 'menu') return menus.length === 0 ? (
+      <p className="text-sm text-muted">メニューは準備中です</p>
+    ) : (
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {menus.map(menu => (
+          <li key={menu.id} className="flex items-center justify-between gap-3 p-4">
+            <div>
+              <p className="font-bold">{menu.name}</p>
+              {menu.description && <p className="mt-1 text-xs text-muted">{menu.description}</p>}
+              <p className="mt-1 text-xs text-muted">{menu.time}</p>
+            </div>
+            <p className="shrink-0 font-bold">{menu.price}</p>
+          </li>
+        ))}
+      </ul>
+    );
+    if (id === 'access') return (
+      <>
+        <dl className="divide-y divide-line border-y border-line">
+          {info.map(([label, value]) => (
+            <div key={label} className="flex gap-4 py-3 text-sm">
+              <dt className="w-24 shrink-0 text-muted">{label}</dt>
+              <dd>{label === '電話番号' ? <a href={`tel:${value}`} className="underline">{value}</a> : value}</dd>
+            </div>
+          ))}
+        </dl>
+        {salon.address && (
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(salon.address)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block text-sm font-bold underline"
+          >
+            地図で開く
+          </a>
+        )}
+      </>
+    );
+    return (
+      <div className="grid gap-3 md:grid-cols-2">
+        {staffList.map(staff => (
+          <div key={staff.id} className="flex items-center gap-4 rounded-xl border border-line p-4">
+            {staff.photoUrl ? (
+              <img src={staff.photoUrl} alt={staff.name} className="h-16 w-16 shrink-0 rounded-full object-cover" />
+            ) : (
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-main text-gold">✂</span>
             )}
-            <div className="bg-white rounded-xl p-4 shadow-sm space-y-3">
-              <h2 className="font-bold mb-2">アクセス・営業情報</h2>
-              {salon.address && (
-                <div className="flex gap-3 text-sm">
-                  <span className="text-gray-400 shrink-0">住所</span>
-                  <span className="text-gray-700">{salon.address}</span>
-                </div>
-              )}
-              {salon.openHours && (
-                <div className="flex gap-3 text-sm">
-                  <span className="text-gray-400 shrink-0">営業時間</span>
-                  <span className="text-gray-700">{salon.openHours}</span>
-                </div>
-              )}
-              {salon.closedDays && (
-                <div className="flex gap-3 text-sm">
-                  <span className="text-gray-400 shrink-0">定休日</span>
-                  <span className="text-gray-700">{salon.closedDays}</span>
-                </div>
-              )}
-              {salon.phone && (
-                <div className="flex gap-3 text-sm">
-                  <span className="text-gray-400 shrink-0">電話</span>
-                  <a href={`tel:${salon.phone}`} className="text-accent">{salon.phone}</a>
-                </div>
-              )}
+            <div>
+              <p className="font-bold">{staff.name}</p>
+              {staff.title && <p className="text-xs text-muted">{staff.title}</p>}
+              {staff.bio && <p className="mt-1 text-sm">{staff.bio}</p>}
             </div>
           </div>
-        )}
+        ))}
+      </div>
+    );
+  };
 
-        {/* メニュータブ */}
-        {activeTab === 'menu' && (
-          <div className="space-y-3">
-            {menus.length === 0 ? (
-              <p className="text-center text-gray-400 py-12">メニューが登録されていません</p>
+  return (
+    <div className="bg-white pb-24 lg:pb-0">
+      <SiteHeader />
+
+      <nav aria-label="パンくず" className="mx-auto max-w-6xl px-4 py-3 text-xs text-muted">
+        <Link href="/">メンズ縮毛矯正ナビ</Link>
+        {pref && <> / <Link href="/#area">{pref}</Link></>}
+        {salon.area && salon.area !== 'その他' && <> / <span>{salon.area}</span></>}
+        {' / '}<span className="font-bold text-foreground">{salon.name}</span>
+      </nav>
+
+      <div className="bg-main-light">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[3fr_2fr] lg:gap-14">
+          <div className="min-w-0">
+            {photos.length > 0 ? (
+              <img src={photos[photoIndex] ?? photos[0]} alt={salon.name} className="aspect-[4/3] w-full rounded-2xl object-cover" />
             ) : (
-              menus.map(menu => (
-                <button
-                  key={menu.id}
-                  onClick={() => router.push(`/menu?salonId=${salonId}`)}
-                  className="w-full bg-white rounded-xl p-4 shadow-sm flex justify-between items-center cursor-pointer text-left"
-                >
-                  <div>
-                    <p className="font-bold">{menu.name}</p>
-                    {menu.description && (
-                      <p className="text-xs text-gray-500 mt-0.5">{menu.description}</p>
-                    )}
-                    <p className="text-sm text-gray-500 mt-1">{menu.time}</p>
-                  </div>
-                  <div className="text-right shrink-0 ml-3">
-                    <p className="text-accent font-bold">{menu.price}</p>
-                  </div>
-                </button>
-              ))
+              <div className="flex aspect-[4/3] w-full items-center justify-center rounded-2xl bg-main text-5xl text-gold">✂</div>
+            )}
+            {photos.length > 1 && (
+              <div className="mt-3 grid grid-cols-4 gap-2 md:gap-3">
+                {photos.map((src, i) => (
+                  <button
+                    key={src}
+                    onClick={() => setPhotoIndex(i)}
+                    aria-label={`写真${i + 1}を表示`}
+                    className={`cursor-pointer overflow-hidden rounded-lg border-2 ${photoIndex === i ? 'border-accent' : 'border-transparent'}`}
+                  >
+                    <img src={src} alt="" className="aspect-square w-full object-cover" />
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-        )}
 
-        {/* スタイリストタブ */}
-        {activeTab === 'staff' && (
-          <div className="space-y-3">
-            {staffList.length === 0 ? (
-              <p className="text-center text-gray-400 py-12">スタイリストが登録されていません</p>
-            ) : (
-              staffList.map(staff => (
-                <div key={staff.id} className="bg-white rounded-xl p-4 shadow-sm flex gap-4 items-center">
-                  {staff.photoUrl ? (
-                    <img src={staff.photoUrl} alt={staff.name} className="w-16 h-16 rounded-full object-cover shrink-0" />
-                  ) : (
-                    <div className="w-16 h-16 rounded-full bg-gray-200 shrink-0 flex items-center justify-center text-gray-400 text-xs">
-                      未設定
-                    </div>
-                  )}
-                  <div>
-                    <p className="font-bold">{staff.name}</p>
-                    {staff.title && <p className="text-xs text-gray-500">{staff.title}</p>}
-                    {staff.bio && <p className="text-sm text-gray-600 mt-1">{staff.bio}</p>}
-                  </div>
-                </div>
-              ))
+          <div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              {access && <span className="rounded-full border border-line bg-white px-3 py-1">{access}</span>}
+              {salon.mensOnly && <span className="rounded-full bg-accent px-3 py-1 text-gold-light">メンズ専門</span>}
+            </div>
+            <h1 className="mt-4 text-2xl font-bold md:text-4xl">{salon.name}</h1>
+            {salon.catchCopy && (
+              <p className="mt-4 text-sm leading-loose md:text-base">
+                <span className="box-decoration-clone bg-[linear-gradient(transparent_65%,var(--color-gold-light)_65%)]">{salon.catchCopy}</span>
+              </p>
             )}
+            <div className="mt-5 grid grid-cols-3 gap-2 md:gap-3">
+              <Stat
+                label="RATING"
+                value={salon.rating > 0 ? salon.rating.toFixed(2) : '—'}
+                unit={salon.rating > 0 ? '/5' : undefined}
+                note={salon.reviewCount > 0 ? `口コミ ${salon.reviewCount}件` : '口コミ準備中'}
+              />
+              <Stat label="FROM" value={fromPrice ?? '—'} note={fromPrice ? 'メニュー最安' : '料金準備中'} />
+              <Stat
+                label="ACCESS"
+                value={access ? String(salon.walkMinutes) : '—'}
+                unit={access ? '分' : undefined}
+                note={access ? `${salon.station}徒歩` : salon.area || '—'}
+              />
+            </div>
+            <Link href={reserveHref} className="mt-6 block rounded-full bg-accent py-4 text-center font-bold text-gold-light lg:max-w-xs">
+              この店舗を予約する
+            </Link>
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 固定予約ボタン */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4">
-        <button
-          onClick={() => router.push(`/menu?salonId=${salonId}`)}
-          className="w-full bg-accent text-white rounded-xl py-4 font-bold text-lg cursor-pointer"
-        >
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 lg:grid-cols-[1fr_20rem] lg:py-14">
+        <main className="min-w-0 space-y-14">
+          {sections.map(s => (
+            <section key={s.id} id={s.id} className="scroll-mt-4">
+              <Heading no={s.no} label={s.label} title={s.title} />
+              {body(s.id)}
+            </section>
+          ))}
+        </main>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-4 space-y-6">
+            <div className="rounded-xl border border-gold bg-main-light p-6">
+              <p className="border-b border-line pb-4 font-bold">ご予約<span className="ml-3 text-xs font-normal tracking-[0.2em] text-gold">RESERVE</span></p>
+              <div className="mt-4 rounded-lg border border-line bg-white p-4 text-sm leading-loose">
+                <p>{fromPrice ? `メニュー ${fromPrice}〜` : salon.name}</p>
+                {access && <p>{access}</p>}
+              </div>
+              <Link href={reserveHref} className="mt-4 block rounded-full bg-accent py-4 text-center text-sm font-bold text-gold-light">
+                この店舗を予約する
+              </Link>
+            </div>
+            <div className="rounded-xl border border-line p-6">
+              <p className="border-b border-line pb-4 font-bold">目次<span className="ml-3 text-xs font-normal tracking-[0.2em] text-gold">CONTENTS</span></p>
+              {sections.map(s => (
+                <a key={s.id} href={`#${s.id}`} className="block border-b border-dashed border-line py-3 text-sm">
+                  {s.no}・{s.nav}
+                </a>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white p-3 lg:hidden">
+        <Link href={reserveHref} className="block rounded-full bg-accent py-3.5 text-center font-bold text-gold-light">
           この店舗を予約する
-        </button>
+        </Link>
       </div>
     </div>
   );
