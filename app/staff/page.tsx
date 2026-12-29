@@ -99,7 +99,6 @@ function StaffSelectContent() {
           selectedStaffId={selectedStaffId}
           onChange={(staffId, staff) => { setSelectedStaffId(staffId); setSelectedStaff(staff); }}
           previousStaffId={previousStaffId}
-          salonId={salonId || undefined}
         />
 
         {nominationFee > 0 && (

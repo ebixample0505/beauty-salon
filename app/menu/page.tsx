@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 
@@ -16,21 +16,15 @@ type Menu = {
 
 function MenuContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const salonId = searchParams.get('salonId') || '';
 
   const [menus, setMenus] = useState<Menu[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!salonId) {
-      router.replace('/');
-      return;
-    }
     const fetchMenus = async () => {
       try {
         const q = query(
-          collection(db, 'salons', salonId, 'menus'),
+          collection(db, 'menus'),
           where('isActive', '==', true)
         );
         const snapshot = await getDocs(q);
@@ -45,16 +39,16 @@ function MenuContent() {
       }
     };
     fetchMenus();
-  }, [salonId, router]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-white">
       <div className="bg-main text-gray-800 p-6">
         <button
-          onClick={() => router.push(`/salon/${salonId}`)}
+          onClick={() => router.push('/')}
           className="text-sm mb-2 cursor-pointer opacity-80"
         >
-          ← 店舗詳細に戻る
+          ← TOPに戻る
         </button>
         <h1 className="text-xl font-bold">メニューを選択</h1>
       </div>
@@ -84,7 +78,7 @@ function MenuContent() {
               <button
                 key={menu.id}
                 onClick={() => router.push(
-                  `/staff?salonId=${salonId}&menu=${encodeURIComponent(menu.name)}&time=${encodeURIComponent(menu.time)}&price=${encodeURIComponent(menu.price)}`
+                  `/staff?menu=${encodeURIComponent(menu.name)}&time=${encodeURIComponent(menu.time)}&price=${encodeURIComponent(menu.price)}`
                 )}
                 className="w-full bg-white rounded-xl p-4 shadow flex justify-between items-center cursor-pointer"
               >

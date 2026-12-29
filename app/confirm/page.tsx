@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { db } from '@/lib/firebase';
 import { addDoc, collection } from 'firebase/firestore';
 import { getCustomer } from '@/lib/customer';
+import { createBooking, SlotTakenError } from '@/lib/booking';
 import liff from '@line/liff';
 import BookingSteps from '@/components/BookingSteps';
 
@@ -86,7 +87,7 @@ function ConfirmContent() {
   const handleConfirm = async () => {
     setLoading(true);
     try {
-      const docRef = await addDoc(collection(db, 'bookings'), {
+      const bookingId = await createBooking({
         salonId,
         lineUserId,
         name,
@@ -101,8 +102,6 @@ function ConfirmContent() {
         staffName,
         pointsRequested: pointsToUseNum,
         discountedPrice,
-        status: 'confirmed',
-        createdAt: new Date(),
       });
 
       // LINE上ではメッセージ送信
@@ -119,11 +118,11 @@ function ConfirmContent() {
       }
 
       router.push(
-        `/complete?salonId=${salonId}&menu=${encodeURIComponent(menu)}&time=${encodeURIComponent(time)}&price=${encodeURIComponent(price)}&date=${date}&slot=${slot}&staffName=${encodeURIComponent(staffName)}&phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}&bookingId=${docRef.id}&finalAmount=${discountedPrice}&lineUserId=${lineUserId}`
+        `/complete?salonId=${salonId}&menu=${encodeURIComponent(menu)}&time=${encodeURIComponent(time)}&price=${encodeURIComponent(price)}&date=${date}&slot=${slot}&staffName=${encodeURIComponent(staffName)}&phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}&bookingId=${bookingId}&finalAmount=${discountedPrice}&lineUserId=${lineUserId}`
       );
     } catch (e) {
       console.error('保存エラー:', e);
-      alert('保存に失敗しました。もう一度お試しください。');
+      alert(e instanceof SlotTakenError ? e.message : '保存に失敗しました。もう一度お試しください。');
     } finally {
       setLoading(false);
     }

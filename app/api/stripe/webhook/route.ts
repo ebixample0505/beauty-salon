@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, addDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { getFirestore, doc, runTransaction } from 'firebase/firestore';
 import Stripe from 'stripe';
 
 const firebaseConfig = {
@@ -36,13 +36,11 @@ export async function POST(req: NextRequest) {
     const paymentIntent = event.data.object as Stripe.PaymentIntent;
     const { metadata } = paymentIntent;
 
-    // 重複保存を防ぐためにstripePaymentIntentIdで確認
-    const existing = await getDocs(
-      query(collection(db, 'bookings'), where('stripePaymentIntentId', '==', paymentIntent.id))
-    );
-
-    if (existing.empty) {
-      await addDoc(collection(db, 'bookings'), {
+    // 画面側と同じく予約IDを決済IDにして、二重に保存されないようにする
+    const ref = doc(db, 'bookings', paymentIntent.id);
+    await runTransaction(db, async tx => {
+      if ((await tx.get(ref)).exists()) return;
+      tx.set(ref, {
         stripePaymentIntentId: paymentIntent.id,
         lineUserId: metadata.webUserId || '',
         name: metadata.name || '',
@@ -61,7 +59,7 @@ export async function POST(req: NextRequest) {
         channel: 'web',
         createdAt: new Date(),
       });
-    }
+    });
   }
 
   return NextResponse.json({ received: true });

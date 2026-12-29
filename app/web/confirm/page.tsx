@@ -7,6 +7,7 @@ import { getCustomer } from '@/lib/customer';
 import BookingSteps from '@/components/BookingSteps';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardNumberElement, CardExpiryElement, CardCvcElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { assertSlotOpen, createBooking } from '@/lib/booking';
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
@@ -72,7 +73,7 @@ function ConfirmContent() {
   }, [webUserId]);
 
   const saveBookingAndComplete = async (paymentIntentId: string | null) => {
-    const docRef = await addDoc(collection(db, 'bookings'), {
+    const bookingId = await createBooking({
       lineUserId: webUserId,
       name,
       phone,
@@ -88,10 +89,8 @@ function ConfirmContent() {
       discountedPrice,
       paidAmount: discountedPrice,
       stripePaymentIntentId: paymentIntentId,
-      status: 'confirmed',
       channel: 'web',
-      createdAt: new Date(),
-    });
+    }, paymentIntentId ? { paymentIntentId } : undefined);
 
     try {
       await fetch('/api/send-confirmation-email', {
@@ -112,7 +111,7 @@ function ConfirmContent() {
     }
 
     router.push(
-      `/web/complete?menu=${encodeURIComponent(menu)}&time=${encodeURIComponent(time)}&price=${encodeURIComponent(price)}&date=${date}&slot=${slot}&staffName=${encodeURIComponent(staffName)}&phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}&bookingId=${docRef.id}&finalAmount=${discountedPrice}&webUserId=${webUserId}`
+      `/web/complete?menu=${encodeURIComponent(menu)}&time=${encodeURIComponent(time)}&price=${encodeURIComponent(price)}&date=${date}&slot=${slot}&staffName=${encodeURIComponent(staffName)}&phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}&bookingId=${bookingId}&finalAmount=${discountedPrice}&webUserId=${webUserId}`
     );
   };
 
@@ -126,6 +125,9 @@ function ConfirmContent() {
         await saveBookingAndComplete(null);
         return;
       }
+
+      // 決済の前に空きを確認する
+      await assertSlotOpen({ date, slot, time, staffId });
 
       // PaymentIntentを作成
       const res = await fetch('/api/stripe/create-payment-intent', {

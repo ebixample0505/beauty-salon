@@ -21,8 +21,8 @@ const shippori = Shippori_Mincho({
 });
 
 export const metadata: Metadata = {
-  title: "メンズ縮毛矯正ナビ | 専門サロンを探して予約",
-  description: "メンズ縮毛矯正のサロンをエリアや条件から探して予約できます。",
+  title: "美容室 WEB予約",
+  description: "メニュー・スタイリスト・日時を選んで予約できます。",
 };
 
 export default function RootLayout({

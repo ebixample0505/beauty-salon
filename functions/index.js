@@ -2,6 +2,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const axios = require('axios');
+const { daysAgoJst, shouldNotify } = require('./revisit');
 
 initializeApp();
 const db = getFirestore();
@@ -222,5 +223,62 @@ exports.sendDailyReminders = onSchedule(
     }
 
     console.log(`${snapshot.docs.length}件のリマインドを送信しました`);
+  }
+);
+
+// 前回の来店から、メニューごとに設定した日数が経った人へ次回予約を案内する
+exports.sendRevisitNotices = onSchedule(
+  {
+    schedule: '0 11 * * *',
+    timeZone: 'Asia/Tokyo',
+  },
+  async () => {
+    const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+    if (!token) {
+      console.error('LINE_CHANNEL_ACCESS_TOKEN が未設定のため送信しません');
+      return;
+    }
+
+    const menus = await db.collection('menus').where('isActive', '==', true).get();
+    const notified = new Set();
+
+    for (const menuDoc of menus.docs) {
+      const { name, revisitDays } = menuDoc.data();
+      if (!(revisitDays > 0)) continue;
+
+      const snapshot = await db.collection('bookings')
+        .where('date', '==', daysAgoJst(new Date(), revisitDays))
+        .get();
+
+      for (const doc of snapshot.docs) {
+        const booking = doc.data();
+        if (notified.has(booking.lineUserId)) continue;
+
+        const history = await db.collection('bookings')
+          .where('lineUserId', '==', booking.lineUserId || '')
+          .get();
+        if (!shouldNotify(booking, name, history.docs.map(d => d.data()))) continue;
+
+        try {
+          await axios.post(
+            'https://api.line.me/v2/bot/message/push',
+            {
+              to: booking.lineUserId,
+              messages: [{
+                type: 'text',
+                text: `前回の「${name}」のご来店から${revisitDays}日が経ちました。\n前回と同じ内容なら、日時を選ぶだけで予約できます。\nhttps://miniapp.line.me/2010454791-miMuAYxd`,
+              }],
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          await doc.ref.update({ revisitNotifiedAt: new Date() });
+          notified.add(booking.lineUserId);
+        } catch (e) {
+          console.error('次回案内の送信失敗:', doc.id, e.message);
+        }
+      }
+    }
+
+    console.log(`${notified.size}件の次回案内を送信しました`);
   }
 );

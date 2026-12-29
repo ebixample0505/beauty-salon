@@ -41,6 +41,7 @@ function BookingContent() {
       <div className="p-4">
         <BookingCalendarWidget
           staffId={staffId}
+          menuTime={time}
           selectedDate={selectedDate}
           selectedTime={selectedTime}
           onSelectSlot={(date, slot) => { setSelectedDate(date); setSelectedTime(slot); }}

@@ -592,22 +592,6 @@ export default function AdminSalonsPage() {
                   <p className="text-xs text-gray-500 mt-2">📍 {salon.address}</p>
                 )}
 
-                {/* スタッフ・メニュー管理へのリンク */}
-                <div className="flex gap-2 mt-3 pt-3 border-t">
-                  <button
-                    onClick={() => router.push(`/admin/salons/${salon.id}/staff`)}
-                    className="flex-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg py-2 text-xs font-bold cursor-pointer"
-                  >
-                    👤 スタッフ管理
-                  </button>
-                  <button
-                    onClick={() => router.push(`/admin/salons/${salon.id}/menus`)}
-                    className="flex-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg py-2 text-xs font-bold cursor-pointer"
-                  >
-                    📋 メニュー管理
-                  </button>
-                </div>
-
                 <div className="flex gap-2 mt-2">
                   <button
                     onClick={() => handleEdit(salon)}

@@ -2,38 +2,15 @@
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
+import { Booked, durationMinutes, openSeats, scheduleIndex, StaffSchedule } from '@/lib/availability';
 
 const DAY_LABELS_JS = ['日', '月', '火', '水', '木', '金', '土'];
-
-type DaySchedule = {
-  isOff: boolean;
-  startTime: string;
-  endTime: string;
-};
-
-type Staff = {
-  id: string;
-  schedule: DaySchedule[];
-};
-
-type BookingRecord = {
-  date: string;
-  slot: string;
-  status: string;
-  staffId?: string;
-};
 
 const timeSlots = [
   '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
   '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
   '15:00', '15:30', '16:00', '16:30', '17:00', '17:30',
 ];
-
-const dateToScheduleIndex = (dateStr: string): number => {
-  const d = new Date(dateStr + 'T00:00:00');
-  const jsDay = d.getDay();
-  return (jsDay + 6) % 7;
-};
 
 const toDateString = (d: Date) => {
   const y = d.getFullYear();
@@ -52,19 +29,20 @@ type Availability = '◎' | '○' | '×' | '―' | '休';
 
 type Props = {
   staffId: string; // ''=お任せ
+  menuTime: string; // 所要時間（例：150分）
   selectedDate: string;
   selectedTime: string;
   onSelectSlot: (date: string, slot: string) => void;
 };
 
-export default function BookingCalendarWidget({ staffId, selectedDate, selectedTime, onSelectSlot }: Props) {
+export default function BookingCalendarWidget({ staffId, menuTime, selectedDate, selectedTime, onSelectSlot }: Props) {
   const todayDate = new Date();
   const todayStr = toDateString(todayDate);
   const currentTimeStr = `${String(todayDate.getHours()).padStart(2, '0')}:${String(todayDate.getMinutes()).padStart(2, '0')}`;
 
   const [weekStart, setWeekStart] = useState(todayDate);
-  const [staffList, setStaffList] = useState<Staff[]>([]);
-  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [staffList, setStaffList] = useState<StaffSchedule[]>([]);
+  const [bookings, setBookings] = useState<Booked[]>([]);
   const [loading, setLoading] = useState(true);
 
   const weekDates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -78,8 +56,8 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
         // 2つの問い合わせを同時に実行し、待ち時間を短縮する
         const [staffSnap, bookingSnap] = await Promise.all([getDocs(staffQ), getDocs(bookingQ)]);
 
-        setStaffList(staffSnap.docs.map(d => ({ id: d.id, ...d.data() }) as Staff));
-        setBookings(bookingSnap.docs.map(d => d.data() as BookingRecord));
+        setStaffList(staffSnap.docs.map(d => ({ id: d.id, ...d.data() }) as StaffSchedule));
+        setBookings(bookingSnap.docs.map(d => d.data() as Booked));
       } catch (e) {
         console.error('カレンダーデータ取得エラー:', e);
       } finally {
@@ -93,36 +71,19 @@ export default function BookingCalendarWidget({ staffId, selectedDate, selectedT
     if (dateStr < todayStr) return '×';
     if (dateStr === todayStr && slot <= currentTimeStr) return '×';
 
-    const idx = dateToScheduleIndex(dateStr);
+    const working = staffList.filter(s => {
+      const day = s.schedule?.[scheduleIndex(dateStr)];
+      return day && !day.isOff && (!staffId || s.id === staffId);
+    });
+    if (working.length === 0) return '休';
+    const days = working.map(s => s.schedule![scheduleIndex(dateStr)]);
+    if (days.every(d => slot < d.startTime || slot >= d.endTime)) return '―';
 
-    if (staffId) {
-      const staff = staffList.find(s => s.id === staffId);
-      if (!staff) return '×';
-      const daySchedule = staff.schedule?.[idx];
-      if (!daySchedule || daySchedule.isOff) return '休';
-      if (slot < daySchedule.startTime || slot >= daySchedule.endTime) return '―';
-      const isBooked = bookings.some(b => b.date === dateStr && b.slot === slot && b.staffId === staffId);
-      return isBooked ? '×' : '○';
-    }
-
-    const workingStaff = staffList.filter(s => !s.schedule?.[idx]?.isOff);
-    if (workingStaff.length === 0) return '休';
-
-    const starts = workingStaff.map(s => s.schedule[idx].startTime);
-    const ends = workingStaff.map(s => s.schedule[idx].endTime);
-    const minStart = starts.reduce((a, b) => (a < b ? a : b));
-    const maxEnd = ends.reduce((a, b) => (a > b ? a : b));
-    if (slot < minStart || slot >= maxEnd) return '―';
-
-    const availableStaffCount = workingStaff.filter(
-      s => slot >= s.schedule[idx].startTime && slot < s.schedule[idx].endTime
-    ).length;
-    const bookedCount = bookings.filter(b => b.date === dateStr && b.slot === slot).length;
-    const remaining = availableStaffCount - bookedCount;
-
-    if (remaining <= 0) return '×';
-    if (remaining === 1) return '○';
-    return '◎';
+    const seats = openSeats(staffList, bookings, {
+      date: dateStr, slot, duration: durationMinutes(menuTime), staffId,
+    });
+    if (seats === 0) return '×';
+    return seats === 1 ? '○' : '◎';
   };
 
   const isSelectable = (mark: Availability) => mark === '◎' || mark === '○';

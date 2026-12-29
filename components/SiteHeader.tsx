@@ -1,25 +1,16 @@
 import Link from 'next/link';
 
 const NAV = [
-  { href: '/#area', label: 'エリアから探す', path: 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z' },
-  { href: '/#ranking', label: 'ランキング', path: 'M4 20v-7h4v7Zm6 0V4h4v16Zm6 0V9h4v11Z' },
-  { href: '/#articles', label: 'コラム', path: 'M12 6C10 4.5 7 4 4 5v14c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1Zm0 0v14' },
+  { href: '/#menu', label: 'メニュー', path: 'M5 4h14v16H5Zm3 5h8M8 13h8' },
+  { href: '/#access', label: 'アクセス', path: 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z' },
+  { href: '/mypage', label: '予約確認', path: 'M4 6h16v14H4Zm0 4h16M8 3v5m8-5v5m-7 7 2 2 4-4' },
 ];
 
-export default function SiteHeader({ userName }: { userName?: string }) {
+export default function SiteHeader({ name, userName }: { name: string; userName?: string }) {
   return (
     <header className="border-b border-line bg-white">
-      <p className="bg-accent px-4 py-1.5 text-center text-[11px] font-bold text-gold-light">
-        メンズ縮毛矯正サロンの検索・予約サイト
-      </p>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 md:h-20">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-accent font-serif-jp text-lg font-extrabold text-gold-light">髪</span>
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate font-serif-jp text-sm font-extrabold md:text-lg">メンズ縮毛矯正ナビ</span>
-            <span className="block truncate text-[9px] font-bold tracking-[0.2em] text-muted">MENS STRAIGHT NAVI</span>
-          </span>
-        </Link>
+        <Link href="/" className="min-w-0 truncate font-serif-jp text-base font-extrabold md:text-xl">{name}</Link>
         <div className="flex shrink-0 items-center gap-3 md:gap-10">
           {userName && <span className="hidden max-w-32 truncate text-xs text-muted md:block">{userName}さん</span>}
           {NAV.map(item => (

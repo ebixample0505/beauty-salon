@@ -16,6 +16,7 @@ type Menu = {
   description: string;
   isActive: boolean;
   order: number;
+  revisitDays?: number;
 };
 
 export default function AdminMenusPage() {
@@ -31,6 +32,7 @@ export default function AdminMenusPage() {
     description: '',
     isActive: true,
     order: 0,
+    revisitDays: 0,
   });
 
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function AdminMenusPage() {
       description: '',
       isActive: true,
       order: menus.length,
+      revisitDays: 0,
     });
     setEditMenu(null);
     setShowForm(false);
@@ -66,6 +69,7 @@ export default function AdminMenusPage() {
       description: menu.description,
       isActive: menu.isActive,
       order: menu.order,
+      revisitDays: menu.revisitDays ?? 0,
     });
     setEditMenu(menu);
     setShowForm(true);
@@ -171,6 +175,17 @@ export default function AdminMenusPage() {
                 rows={2}
                 className="w-full border rounded-lg p-2 mt-1 text-sm"
               />
+            </div>
+            <div>
+              <label className="text-sm font-bold text-gray-700">次回来店の案内（何日後にLINEで送るか）</label>
+              <input
+                type="number"
+                min={0}
+                value={form.revisitDays}
+                onChange={e => setForm({...form, revisitDays: Number(e.target.value)})}
+                className="w-full border rounded-lg p-2 mt-1"
+              />
+              <p className="text-xs text-gray-500 mt-1">0なら送りません。例：縮毛矯正は90、カットは45</p>
             </div>
             <div>
               <label className="text-sm font-bold text-gray-700">表示順</label>
